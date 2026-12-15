@@ -18,12 +18,32 @@ namespace TravoisHaul
                 {
                     var data = __instance.m_ActionPickerData;
                     if (data == null) return;
-                    // borrow the travois's own icon, there's no rope one in this menu
-                    string sprite = data.Count > 0 ? data[0].m_SpriteName : "";
-                    foreach (Haul.Choice c in Haul.ForTravois(__instance))
+                    var choices = Haul.ForTravois(__instance);
+                    if (choices.Count == 0) return;
+
+                    // The game runs a lone entry straight away and only opens the picker for two or more, so its
+                    // CARRY and PICK UP entries were never drawn and are built with an empty icon and label.
+                    // Now that the picker will open, give them the real ones.
+                    for (int i = 0; i < data.Count; i++)
+                    {
+                        ActionPickerItemData item = data[i];
+                        if (item == null || !string.IsNullOrEmpty(item.m_LocID)) continue;
+                        if (__instance.m_CarryPickerData != null && item.Pointer == __instance.m_CarryPickerData.Pointer)
+                        {
+                            item.m_SpriteName = "ico_carry";
+                            item.m_LocID = "GAMEPLAY_Carry";
+                        }
+                        else if (__instance.m_PickupPickerData != null && item.Pointer == __instance.m_PickupPickerData.Pointer)
+                        {
+                            item.m_SpriteName = "ico_climb";
+                            item.m_LocID = "GAMEPLAY_PickUp";
+                        }
+                    }
+
+                    foreach (Haul.Choice c in choices)
                     {
                         Action run = c.Run;
-                        data.Add(new ActionPickerItemData(sprite, c.Label, run));
+                        data.Add(new ActionPickerItemData(c.Icon, c.Key, run));
                     }
                 }
                 catch (Exception e)
@@ -61,8 +81,8 @@ namespace TravoisHaul
                         finally { passThrough = false; }
                     };
                     var items = new Il2CppSystem.Collections.Generic.List<ActionPickerItemData>();
-                    items.Add(new ActionPickerItemData("", haul.Label, run));
-                    items.Add(new ActionPickerItemData("", Localization.Get("GAMEPLAY_TakeRope"), take));
+                    items.Add(new ActionPickerItemData(haul.Icon, haul.Key, run));
+                    items.Add(new ActionPickerItemData(Haul.UntieIcon, "GAMEPLAY_TakeRope", take));
                     picker.ShowActionPicker(__instance.gameObject, items.Cast<Il2CppSystem.Collections.Generic.IEnumerable<ActionPickerItemData>>());
                     return false;
                 }
@@ -70,6 +90,41 @@ namespace TravoisHaul
                 {
                     MelonLogger.Error("Couldn't show the haul action at the rope anchor: " + e);
                     return true;
+                }
+            }
+        }
+
+        // The picker looks its labels up by key, so the mod's own keys have to answer here.
+        [HarmonyPatch(typeof(Localization), nameof(Localization.Get), new[] { typeof(string) })]
+        private static class OwnText
+        {
+            private static void Postfix(string key, ref string __result)
+            {
+                if (key != null && key.StartsWith("TRAVOISHAUL_") && Haul.Text.TryGetValue(key, out string text))
+                    __result = text;
+            }
+        }
+
+        // Vanilla hides the stamina bar whenever an overlay like the progress bar is up. Hauling is effort, so show it.
+        [HarmonyPatch(typeof(Panel_HUD), "UpdateStaminaBar")]
+        private static class ShowStaminaWhileHauling
+        {
+            private static void Postfix(Panel_HUD __instance)
+            {
+                if (!Haul.Running) return;
+                try
+                {
+                    UIWidget bar = __instance.m_SprintBar;
+                    if (bar != null)
+                    {
+                        bar.gameObject.SetActive(true);
+                        bar.alpha = 1f;
+                    }
+                    __instance.m_SprintFadeTimeTracker = __instance.m_SprintBar_SecondsBeforeFadeOut;
+                }
+                catch (Exception e)
+                {
+                    MelonLogger.Error("Couldn't show the stamina bar: " + e);
                 }
             }
         }

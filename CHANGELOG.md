@@ -2,6 +2,13 @@
 
 All notable changes to **Travois Haul** will be documented in this file.
 
+## [1.0.1] - 15-Dec-26
+
+### Fixed
+- The travois no longer lands on the anchor rock when you haul it up. It now lands near where you step off the rope at the top, clear of the rope and anchor, and the bottom uses the same checks. If there's no room it stays put, keeps its progress and says NO ROOM TO LAND THE TRAVOIS.
+- Hauling now visibly drains stamina. The stamina bar shows during the haul, and the drain follows real time and has a baseline, so an empty travois still takes effort.
+- The travois menu no longer shows blank boxes. Every entry has an icon and a label, and the game's own CARRY and PICK UP entries keep theirs.
+
 ## [1.0.0] - 15-Dec-26
 
 ### Added

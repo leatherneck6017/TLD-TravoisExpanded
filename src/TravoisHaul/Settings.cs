@@ -26,7 +26,7 @@ namespace TravoisHaul
 
         [Section("Effort")]
         [Name("Stamina use")]
-        [Description("Hauling drains stamina the same way climbing a rope does, scaled by how heavy the travois is compared to what you can carry. This scales it further. At 100%, hauling a travois as heavy as your carry capacity drains stamina like climbing.")]
+        [Description("Hauling drains stamina the same way climbing a rope does, scaled by how heavy the travois is compared to what you can carry. This scales it further. At 100%, an empty travois takes half of climbing's stamina and one as heavy as your carry capacity takes one and a half times it.")]
         [Slider(25f, 300f, 12, NumberFormat = "{0,3:D}%")]
         public int StaminaUse = 100;
 

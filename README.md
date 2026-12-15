@@ -12,7 +12,7 @@ It isn't free. You never climb with the travois on your back, but hauling drains
 - TIE HAUL ROPE on a dropped travois at the bottom of a rope climb. It uses a spare rope from your pack.
 - Climb up as usual, then HAUL UP TRAVOIS from the rope anchor at the top (or press the haul key). Once it's up, the rope goes back in your pack with a little wear.
 - LOWER TRAVOIS on a dropped travois at the top of a rope climb. It also needs a spare rope, which stays tied until you pick the travois up at the bottom.
-- Stamina drains like it does when you're climbing the rope, scaled by how heavy the travois and everything in it is compared to what you can carry. You build up fatigue like you do on the rope, and game time passes too.
+- Stamina drains like it does when you're climbing the rope, scaled by how heavy the travois and everything in it is compared to what you can carry. Even an empty travois takes half of climbing effort, and one as heavy as your carry capacity takes one and a half times it. The stamina bar shows while you haul, and you build up fatigue like you do on the rope, and game time passes too.
 - Run out of stamina and the haul pauses instead of failing. Canceling pauses it too. The travois stays where it started, and RESUME HAULING or RESUME LOWERING picks up from where you stopped, so you only pay for the part that's left.
 - While a haul is paused and you're still at the top of that rope, you're holding the weight, so stamina comes back slower than usual. Walk away, finish or untie and it's back to normal.
 - Picking up or carrying a tied travois unties it and gives the rope back, and any paused progress is reset. UNTIE HAUL ROPE in the travois menu does the same.
@@ -40,7 +40,7 @@ Open OPTIONS > MOD SETTINGS > TRAVOIS HAUL. Settings are saved in `Mods/TravoisH
 - ENABLED (default on): turns the mod on or off without uninstalling it.
 - HAUL KEY (default H): starts or resumes the haul at the top of a rope, and ties or lowers a travois you're standing next to. The travois menu and the rope anchor offer the same actions.
 - ROPE REACH (default 5 M): how close the travois has to be to the end of the rope, and how close you have to be to the top to haul.
-- STAMINA USE (default 100%): scales how much stamina hauling takes. At 100%, hauling a travois as heavy as your carry capacity costs what climbing does.
+- STAMINA USE (default 100%): scales how much stamina hauling takes. At 100%, hauling takes half of climbing's stamina plus the travois weight as a share of your carry capacity, so a travois as heavy as you can carry costs one and a half times climbing.
 - LOWERING EFFORT (default 60%): how much lowering costs compared to hauling up.
 - HAUL SPEED (default 50%): how fast the travois moves compared to your rested climbing speed. Slower takes longer, so it costs more stamina.
 - GAME MINUTES PER METER (default 1): how much game time passes for each meter of rope.

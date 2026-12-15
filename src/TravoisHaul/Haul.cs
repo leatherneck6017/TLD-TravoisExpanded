@@ -26,6 +26,9 @@ namespace TravoisHaul
         private static bool activeOutOfStamina;
         private static bool rechargeWasDisabled;
         private static float panelGoneTimer;
+        private static float staminaAtStart;
+        private static float drainedTotal;
+        private static bool loggedRate;
 
         internal static bool Running => activeRecord != null;
 
@@ -122,7 +125,7 @@ namespace TravoisHaul
             bool up = record.Direction == HaulDirection.Up;
             if (!Ropes.TryFindSpot(travois, climb, up, out _, out _))
             {
-                Message(up ? "THERE'S NO ROOM AT THE TOP FOR THE TRAVOIS." : "THERE'S NO ROOM AT THE BOTTOM FOR THE TRAVOIS.");
+                Message("NO ROOM TO LAND THE TRAVOIS");
                 return;
             }
 
@@ -144,6 +147,9 @@ namespace TravoisHaul
             activeWeightFactor = WeightFactor(travois);
 
             // the bar speeds up game time, and recovery runs on game time, so it would refill stamina as fast as we drain it
+            staminaAtStart = pm.CurrentStamina;
+            drainedTotal = 0f;
+            loggedRate = false;
             rechargeWasDisabled = pm.IsStaminaRechargeDisabled();
             pm.DisableStaminaRecharge(true);
 
@@ -156,7 +162,10 @@ namespace TravoisHaul
                 DelegateSupport.ConvertDelegate<OnExitDelegate>(new Action<bool, bool, float>(OnBarDone)));
         }
 
-        // Heavier travois cost more. One as heavy as the player's carry capacity costs what climbing does.
+        // Hauling itself takes half the effort of climbing, and the load adds to it. A travois as heavy as the player's
+        // carry capacity brings it to one and a half times climbing, and an empty one is still noticeable.
+        private const float BaseEffort = 0.5f;
+
         private static float WeightFactor(TravoisBigCarryItem travois)
         {
             float kg = TravoisKg(travois);
@@ -167,8 +176,8 @@ namespace TravoisHaul
                 float c = enc.GetEffectiveCarryCapacityKG().ToQuantity(1f);
                 if (c > 1f) capacity = c;
             }
-            float factor = Mathf.Clamp(kg / capacity, 0.1f, 5f) * Settings.settings.StaminaUse / 100f;
-            TravoisHaulMod.Debug($"Travois weighs {kg:0.0} kg, carry capacity {capacity:0.0} kg");
+            float factor = (BaseEffort + Mathf.Clamp(kg / capacity, 0f, 4f)) * Settings.settings.StaminaUse / 100f;
+            TravoisHaulMod.Debug($"Travois weighs {kg:0.0} kg, carry capacity {capacity:0.0} kg, weight factor {factor:0.00}");
             return factor;
         }
 
@@ -187,7 +196,8 @@ namespace TravoisHaul
             }
             if (panel.IsPaused()) return;
 
-            float dt = Time.deltaTime;
+            // the bar speeds up game time, so count real seconds like climbing does
+            float dt = Time.timeScale > 0f ? Mathf.Min(Time.unscaledDeltaTime, 0.1f) : 0f;
             activeElapsed += dt;
             DrainLikeClimbing(dt);
 
@@ -220,8 +230,14 @@ namespace TravoisHaul
                 if (scurvy != null && scurvy.m_ScurvyState == ScurvyState.Afflicted)
                     scale *= scurvy.m_StaminaDrainMultiplier;
 
-                float drain = pcr.m_StaminaDrainPerSecondClimbingUp * scale * activeWeightFactor * effort * dt;
-                movement.AddSprintStamina(-drain);
+                float perSecond = pcr.m_StaminaDrainPerSecondClimbingUp * scale * activeWeightFactor * effort;
+                movement.AddSprintStamina(-perSecond * dt);
+                drainedTotal += perSecond * dt;
+                if (!loggedRate)
+                {
+                    loggedRate = true;
+                    TravoisHaulMod.Debug($"Stamina drain {perSecond:0.00}/s (climb rate {pcr.m_StaminaDrainPerSecondClimbingUp:0.00}, scale {scale:0.00}, weight factor {activeWeightFactor:0.00}, effort {effort:0.00}), fatigue {pcr.m_FatigueDrainPerSecondClimbingUp * effort:0.00}/s");
+                }
             }
 
             Fatigue fatigue = GameManager.GetFatigueComponent();
@@ -246,6 +262,8 @@ namespace TravoisHaul
 
             PlayerMovement pm = GameManager.GetPlayerMovementComponent();
             if (pm != null && !rechargeWasDisabled) pm.DisableStaminaRecharge(false);
+            if (pm != null)
+                TravoisHaulMod.Debug($"Haul ended: stamina {staminaAtStart:0.0} -> {pm.CurrentStamina:0.0} (drained {drainedTotal:0.0} over {activeElapsed:0.0} s, {(activeElapsed > 0.01f ? drainedTotal / activeElapsed : 0f):0.00}/s)");
             activeRecord = null;
             activeGuid = null;
             activeTravois = null;
@@ -267,7 +285,7 @@ namespace TravoisHaul
             if (travois == null || !Ropes.TryFindSpot(travois, climb, up, out Vector3 pos, out Quaternion rot))
             {
                 record.Progress = 0.99f;
-                Message(up ? "THERE'S NO ROOM AT THE TOP FOR THE TRAVOIS." : "THERE'S NO ROOM AT THE BOTTOM FOR THE TRAVOIS.");
+                Message("NO ROOM TO LAND THE TRAVOIS");
                 return;
             }
 
@@ -296,10 +314,27 @@ namespace TravoisHaul
 
         // ---------- what the player can do here ----------
 
+        // The picker takes a localization key and a sprite name, not plain text. Keys starting with TRAVOISHAUL_
+        // are answered by the Localization patch, the sprites are ones the game's own pickers already use.
+        internal const string RopeIcon = "ico_climb";
+        internal const string UntieIcon = "ico_dismantle";
+
+        internal static readonly Dictionary<string, string> Text = new Dictionary<string, string>
+        {
+            ["TRAVOISHAUL_TIE"] = "TIE HAUL ROPE",
+            ["TRAVOISHAUL_UNTIE"] = "UNTIE HAUL ROPE",
+            ["TRAVOISHAUL_LOWER"] = "LOWER TRAVOIS",
+            ["TRAVOISHAUL_RESUME_LOWER"] = "RESUME LOWERING",
+            ["TRAVOISHAUL_HAUL"] = "HAUL UP TRAVOIS",
+            ["TRAVOISHAUL_RESUME_HAUL"] = "RESUME HAULING",
+        };
+
         internal class Choice
         {
-            internal string Label;
+            internal string Key;
+            internal string Icon = RopeIcon;
             internal Action Run;
+            internal string Label => Text.TryGetValue(Key, out string t) ? t : Key;
         }
 
         // Actions for a dropped travois the player is interacting with.
@@ -318,9 +353,9 @@ namespace TravoisHaul
                 RopeClimb top = Ropes.Nearest(climbs, at, true, reach);
                 RopeClimb bottom = Ropes.Nearest(climbs, at, false, reach);
                 if (top != null)
-                    list.Add(new Choice { Label = "LOWER TRAVOIS", Run = () => StartLowering(travois, top) });
+                    list.Add(new Choice { Key = "TRAVOISHAUL_LOWER", Run = () => StartLowering(travois, top) });
                 else if (bottom != null)
-                    list.Add(new Choice { Label = "TIE HAUL ROPE", Run = () => Tie(travois, bottom, HaulDirection.Up) });
+                    list.Add(new Choice { Key = "TRAVOISHAUL_TIE", Run = () => Tie(travois, bottom, HaulDirection.Up) });
                 return list;
             }
 
@@ -328,9 +363,9 @@ namespace TravoisHaul
             {
                 RopeClimb climb = Ropes.ByTop(climbs, record.Top);
                 if (climb != null)
-                    list.Add(new Choice { Label = record.Progress > 0f ? "RESUME LOWERING" : "LOWER TRAVOIS", Run = () => Start(guid, record, travois, climb) });
+                    list.Add(new Choice { Key = record.Progress > 0f ? "TRAVOISHAUL_RESUME_LOWER" : "TRAVOISHAUL_LOWER", Run = () => Start(guid, record, travois, climb) });
             }
-            list.Add(new Choice { Label = "UNTIE HAUL ROPE", Run = () => Untie(guid) });
+            list.Add(new Choice { Key = "TRAVOISHAUL_UNTIE", Icon = UntieIcon, Run = () => Untie(guid) });
             return list;
         }
 
@@ -357,7 +392,7 @@ namespace TravoisHaul
                 string guid = kv.Key;
                 return new Choice
                 {
-                    Label = record.Progress > 0f ? "RESUME HAULING" : "HAUL UP TRAVOIS",
+                    Key = record.Progress > 0f ? "TRAVOISHAUL_RESUME_HAUL" : "TRAVOISHAUL_HAUL",
                     Run = () =>
                     {
                         TravoisBigCarryItem travois = FindTravois(guid);
@@ -396,7 +431,7 @@ namespace TravoisHaul
             {
                 foreach (Choice c in ForTravois(nearest))
                 {
-                    if (c.Label == "UNTIE HAUL ROPE") continue; // untying stays a deliberate menu pick
+                    if (c.Key == "TRAVOISHAUL_UNTIE") continue; // untying stays a deliberate menu pick
                     c.Run();
                     return;
                 }
