@@ -1,0 +1,425 @@
+using System;
+using System.Collections.Generic;
+using Il2Cpp;
+using Il2CppInterop.Runtime;
+using Il2CppTLD.BigCarry;
+using Il2CppTLD.Gameplay;
+using UnityEngine;
+
+namespace TravoisHaul
+{
+    internal static class Haul
+    {
+        private const string RopeGear = "GEAR_Rope";
+        private const float FallbackTravoisKg = 5f;
+        private const float MinStaminaToStart = 0.1f; // share of max stamina
+
+        // the haul that's running right now, if any
+        private static string activeGuid;
+        private static HaulRecord activeRecord;
+        private static TravoisBigCarryItem activeTravois;
+        private static RopeClimb activeClimb;
+        private static float activeStart;
+        private static float activeSeconds;
+        private static float activeElapsed;
+        private static float activeWeightFactor;
+        private static bool activeOutOfStamina;
+        private static bool rechargeWasDisabled;
+        private static float panelGoneTimer;
+
+        internal static bool Running => activeRecord != null;
+
+        // ---------- finding things ----------
+
+        internal static List<TravoisBigCarryItem> PlacedTravois()
+        {
+            var list = new List<TravoisBigCarryItem>();
+            BigCarryItem carried = BigCarrySystem.Instance != null ? BigCarrySystem.Instance.CarriedItem : null;
+            foreach (TravoisBigCarryItem t in UnityEngine.Object.FindObjectsOfType<TravoisBigCarryItem>())
+            {
+                if (t == null) continue;
+                if (carried != null && carried.Pointer == t.Pointer) continue;
+                list.Add(t);
+            }
+            return list;
+        }
+
+        internal static TravoisBigCarryItem FindTravois(string guid)
+        {
+            foreach (var t in PlacedTravois())
+                if (t.GUID == guid) return t;
+            return null;
+        }
+
+        internal static bool HasSpareRope()
+        {
+            Inventory inv = GameManager.GetInventoryComponent();
+            return inv != null && inv.GetBestRopeItem() != null;
+        }
+
+        internal static float TravoisKg(TravoisBigCarryItem travois)
+        {
+            float kg = FallbackTravoisKg;
+            GearItem gi = travois.m_TravoisGearItem;
+            if (gi != null) kg = gi.GetItemWeightKG(false).ToQuantity(1f);
+            if (travois.Container != null) kg += travois.Container.GetTotalWeightKG().ToQuantity(1f);
+            return kg;
+        }
+
+        // ---------- actions ----------
+
+        internal static void Tie(TravoisBigCarryItem travois, RopeClimb climb, HaulDirection direction)
+        {
+            Inventory inv = GameManager.GetInventoryComponent();
+            GearItem rope = inv != null ? inv.GetBestRopeItem() : null;
+            if (rope == null)
+            {
+                Message("YOU NEED A SPARE ROPE TO TIE TO THE TRAVOIS.");
+                return;
+            }
+            var record = new HaulRecord
+            {
+                Scene = GameManager.m_ActiveScene,
+                Top = climb.Top,
+                Direction = direction,
+                Progress = 0f,
+                RopeCondition = rope.GetNormalizedCondition(),
+            };
+            GameManager.GetPlayerManagerComponent().ConsumeUnitFromInventory(rope.gameObject);
+            HaulState.Records[travois.GUID] = record;
+            TravoisHaulMod.Debug($"Tied {travois.GUID} ({direction}), rope at {record.RopeCondition:P0}");
+            if (direction == HaulDirection.Up)
+                Message("HAUL ROPE TIED. CLIMB UP AND HAUL THE TRAVOIS FROM THE TOP.");
+        }
+
+        // Picking up, carrying or untying gives the rope back and forgets any progress.
+        internal static void Untie(string guid, bool quiet = false)
+        {
+            HaulRecord record = HaulState.Get(guid);
+            if (record == null) return;
+            if (activeGuid == guid) return; // never mid-haul
+            HaulState.Records.Remove(guid);
+            ReturnRope(record.RopeCondition);
+            TravoisHaulMod.Debug($"Untied {guid}");
+            if (!quiet) Message("HAUL ROPE UNTIED.");
+        }
+
+        private static void ReturnRope(float condition)
+        {
+            condition = Mathf.Clamp(condition, 0.01f, 1f);
+            GameManager.GetPlayerManagerComponent().InstantiateItemInPlayerInventory(RopeGear, 1, condition, PlayerManager.InventoryInstantiateFlags.None);
+        }
+
+        internal static void Start(string guid, HaulRecord record, TravoisBigCarryItem travois, RopeClimb climb)
+        {
+            if (Running) return;
+            PlayerMovement pm = GameManager.GetPlayerMovementComponent();
+            if (pm.CurrentStamina < pm.CurrentMaxStamina * MinStaminaToStart)
+            {
+                Message("YOU'RE TOO TIRED TO HAUL. CATCH YOUR BREATH FIRST.");
+                return;
+            }
+            bool up = record.Direction == HaulDirection.Up;
+            if (!Ropes.TryFindSpot(travois, climb, up, out _, out _))
+            {
+                Message(up ? "THERE'S NO ROOM AT THE TOP FOR THE TRAVOIS." : "THERE'S NO ROOM AT THE BOTTOM FOR THE TRAVOIS.");
+                return;
+            }
+
+            PlayerClimbRope pcr = GameManager.GetPlayerClimbRopeComponent();
+            float climbSpeed = pcr != null ? (up ? pcr.m_ClimbSpeedUpFullyRested : pcr.m_ClimbSpeedDownFullyRested) : 1f;
+            if (climbSpeed <= 0.05f) climbSpeed = 1f;
+            float speed = climbSpeed * Settings.settings.HaulSpeed / 100f;
+            float remaining = climb.Length * (1f - record.Progress);
+
+            activeGuid = guid;
+            activeRecord = record;
+            activeTravois = travois;
+            activeClimb = climb;
+            activeStart = record.Progress;
+            activeSeconds = Mathf.Max(1f, remaining / speed);
+            activeElapsed = 0f;
+            activeOutOfStamina = false;
+            panelGoneTimer = 0f;
+            activeWeightFactor = WeightFactor(travois);
+
+            // the bar speeds up game time, and recovery runs on game time, so it would refill stamina as fast as we drain it
+            rechargeWasDisabled = pm.IsStaminaRechargeDisabled();
+            pm.DisableStaminaRecharge(true);
+
+            float minutes = remaining * Settings.settings.MinutesPerMeter;
+            TravoisHaulMod.Debug($"Starting {(up ? "haul" : "lower")}: {remaining:0.0} m left of {climb.Length:0.0} m, {activeSeconds:0.0} s, {minutes:0.0} game min, weight factor {activeWeightFactor:0.00}");
+
+            var panel = InterfaceManager.GetPanel<Panel_GenericProgressBar>();
+            string label = up ? "HAULING TRAVOIS" : "LOWERING TRAVOIS";
+            panel.Launch(label, activeSeconds, minutes, 0f, "", "", true, false,
+                DelegateSupport.ConvertDelegate<OnExitDelegate>(new Action<bool, bool, float>(OnBarDone)));
+        }
+
+        // Heavier travois cost more. One as heavy as the player's carry capacity costs what climbing does.
+        private static float WeightFactor(TravoisBigCarryItem travois)
+        {
+            float kg = TravoisKg(travois);
+            float capacity = 30f;
+            Encumber enc = GameManager.GetEncumberComponent();
+            if (enc != null)
+            {
+                float c = enc.GetEffectiveCarryCapacityKG().ToQuantity(1f);
+                if (c > 1f) capacity = c;
+            }
+            float factor = Mathf.Clamp(kg / capacity, 0.1f, 5f) * Settings.settings.StaminaUse / 100f;
+            TravoisHaulMod.Debug($"Travois weighs {kg:0.0} kg, carry capacity {capacity:0.0} kg");
+            return factor;
+        }
+
+        // ---------- per frame while hauling ----------
+
+        internal static void Update()
+        {
+            if (!Running) return;
+            var panel = InterfaceManager.GetPanel<Panel_GenericProgressBar>();
+            if (panel == null || !panel.IsEnabled())
+            {
+                // the bar should always call back, but don't leave the haul hanging if it didn't
+                panelGoneTimer += Time.deltaTime;
+                if (panelGoneTimer > 1f) Finish(false);
+                return;
+            }
+            if (panel.IsPaused()) return;
+
+            float dt = Time.deltaTime;
+            activeElapsed += dt;
+            DrainLikeClimbing(dt);
+
+            PlayerMovement pm = GameManager.GetPlayerMovementComponent();
+            if (pm.CurrentStamina <= 0.01f && !activeOutOfStamina)
+            {
+                activeOutOfStamina = true;
+                panel.Cancel();
+            }
+        }
+
+        // Mirrors PlayerClimbRope.UpdateStamina and UpdateFatigue, with the travois weight on top.
+        private static void DrainLikeClimbing(float dt)
+        {
+            bool up = activeRecord.Direction == HaulDirection.Up;
+            float effort = up ? 1f : Settings.settings.LoweringEffort / 100f;
+            PlayerClimbRope pcr = GameManager.GetPlayerClimbRopeComponent();
+            PlayerMovement movement = GameManager.GetPlayerMovementComponent();
+            if (pcr == null || movement == null) return;
+
+            EmergencyStim stim = GameManager.GetEmergencyStimComponent();
+            if (stim == null || !stim.GetEmergencyStimActive())
+            {
+                float scale = movement.GetMaxSprintStaminaModifier() * 0.01f + 1f;
+                PlayerManager pm = GameManager.GetPlayerManagerComponent();
+                float buff = pm != null ? pm.m_ClimbingBuffStaminaPerSecondModifier : 1f;
+                if (buff <= 0f) buff = 1f;
+                scale *= buff;
+                ScurvyManager scurvy = GameManager.m_ScurvyManager;
+                if (scurvy != null && scurvy.m_ScurvyState == ScurvyState.Afflicted)
+                    scale *= scurvy.m_StaminaDrainMultiplier;
+
+                float drain = pcr.m_StaminaDrainPerSecondClimbingUp * scale * activeWeightFactor * effort * dt;
+                movement.AddSprintStamina(-drain);
+            }
+
+            Fatigue fatigue = GameManager.GetFatigueComponent();
+            if (fatigue != null)
+                fatigue.AddFatigue(pcr.m_FatigueDrainPerSecondClimbingUp * effort * dt, FatigueFlags.AffectedByScurvy);
+        }
+
+        private static void OnBarDone(bool success, bool playerCancel, float progress)
+        {
+            if (!Running) return;
+            Finish(success);
+        }
+
+        private static void Finish(bool success)
+        {
+            HaulRecord record = activeRecord;
+            string guid = activeGuid;
+            TravoisBigCarryItem travois = activeTravois;
+            RopeClimb climb = activeClimb;
+            bool outOfStamina = activeOutOfStamina;
+            float done = success ? 1f : Mathf.Clamp01(activeElapsed / activeSeconds);
+
+            PlayerMovement pm = GameManager.GetPlayerMovementComponent();
+            if (pm != null && !rechargeWasDisabled) pm.DisableStaminaRecharge(false);
+            activeRecord = null;
+            activeGuid = null;
+            activeTravois = null;
+            activeClimb = null;
+
+            bool up = record.Direction == HaulDirection.Up;
+            float progress = activeStart + done * (1f - activeStart);
+            if (!success || progress < 0.999f)
+            {
+                // the travois stays where it started, the progress waits for later
+                record.Progress = Mathf.Min(progress, 0.99f);
+                TravoisHaulMod.Debug($"Paused at {record.Progress:P0}{(outOfStamina ? " (out of stamina)" : "")}");
+                Message(outOfStamina
+                    ? "YOU'RE OUT OF STAMINA. CATCH YOUR BREATH, THEN RESUME."
+                    : (up ? "HAULING PAUSED." : "LOWERING PAUSED."));
+                return;
+            }
+
+            if (travois == null || !Ropes.TryFindSpot(travois, climb, up, out Vector3 pos, out Quaternion rot))
+            {
+                record.Progress = 0.99f;
+                Message(up ? "THERE'S NO ROOM AT THE TOP FOR THE TRAVOIS." : "THERE'S NO ROOM AT THE BOTTOM FOR THE TRAVOIS.");
+                return;
+            }
+
+            travois.SetPositionAndRotation(pos, rot);
+            travois.m_LastDroppedPosition = pos;
+            travois.m_LastDroppedRotation = rot;
+            float wear = Settings.settings.RopeWear / 100f;
+
+            if (up)
+            {
+                // hauled up: untie and coil the rope back up
+                HaulState.Records.Remove(guid);
+                ReturnRope(record.RopeCondition - wear);
+                Message("TRAVOIS HAULED UP. THE ROPE IS BACK IN YOUR PACK.");
+            }
+            else
+            {
+                // lowered: the rope stays tied until the travois is picked up at the bottom
+                record.Direction = HaulDirection.None;
+                record.Progress = 0f;
+                record.RopeCondition -= wear;
+                Message("TRAVOIS LOWERED. PICK IT UP AT THE BOTTOM TO UNTIE THE ROPE.");
+            }
+            TravoisHaulMod.Debug($"Moved {guid} to {pos}");
+        }
+
+        // ---------- what the player can do here ----------
+
+        internal class Choice
+        {
+            internal string Label;
+            internal Action Run;
+        }
+
+        // Actions for a dropped travois the player is interacting with.
+        internal static List<Choice> ForTravois(TravoisBigCarryItem travois)
+        {
+            var list = new List<Choice>();
+            if (!TravoisHaulMod.Enabled || Running || travois == null) return list;
+            string guid = travois.GUID;
+            HaulRecord record = HaulState.Get(guid);
+            float reach = Settings.settings.Reach;
+            List<RopeClimb> climbs = Ropes.All();
+            Vector3 at = travois.transform.position;
+
+            if (record == null)
+            {
+                RopeClimb top = Ropes.Nearest(climbs, at, true, reach);
+                RopeClimb bottom = Ropes.Nearest(climbs, at, false, reach);
+                if (top != null)
+                    list.Add(new Choice { Label = "LOWER TRAVOIS", Run = () => StartLowering(travois, top) });
+                else if (bottom != null)
+                    list.Add(new Choice { Label = "TIE HAUL ROPE", Run = () => Tie(travois, bottom, HaulDirection.Up) });
+                return list;
+            }
+
+            if (record.Direction == HaulDirection.Down)
+            {
+                RopeClimb climb = Ropes.ByTop(climbs, record.Top);
+                if (climb != null)
+                    list.Add(new Choice { Label = record.Progress > 0f ? "RESUME LOWERING" : "LOWER TRAVOIS", Run = () => Start(guid, record, travois, climb) });
+            }
+            list.Add(new Choice { Label = "UNTIE HAUL ROPE", Run = () => Untie(guid) });
+            return list;
+        }
+
+        private static void StartLowering(TravoisBigCarryItem travois, RopeClimb climb)
+        {
+            if (!HasSpareRope())
+            {
+                Message("YOU NEED A SPARE ROPE TO LOWER THE TRAVOIS.");
+                return;
+            }
+            Tie(travois, climb, HaulDirection.Down);
+            HaulRecord record = HaulState.Get(travois.GUID);
+            if (record != null) Start(travois.GUID, record, travois, climb);
+        }
+
+        // The haul-up action at the top, for a travois tied at the bottom of this rope.
+        internal static Choice ForRopeTop(RopeClimb climb)
+        {
+            if (!TravoisHaulMod.Enabled || Running || climb == null) return null;
+            foreach (var kv in HaulState.InScene())
+            {
+                HaulRecord record = kv.Value;
+                if (record.Direction != HaulDirection.Up || Vector3.Distance(record.Top, climb.Top) > 1.5f) continue;
+                string guid = kv.Key;
+                return new Choice
+                {
+                    Label = record.Progress > 0f ? "RESUME HAULING" : "HAUL UP TRAVOIS",
+                    Run = () =>
+                    {
+                        TravoisBigCarryItem travois = FindTravois(guid);
+                        if (travois == null) { Message("THE TIED TRAVOIS ISN'T AT THE BOTTOM ANYMORE."); return; }
+                        Start(guid, record, travois, climb);
+                    },
+                };
+            }
+            return null;
+        }
+
+        // The haul key: whatever makes sense where the player is standing.
+        internal static void KeyPressed()
+        {
+            if (Running) return;
+            Vector3 player = GameManager.GetPlayerTransform().position;
+            float reach = Settings.settings.Reach;
+            List<RopeClimb> climbs = Ropes.All();
+
+            RopeClimb top = Ropes.Nearest(climbs, player, true, reach + 2f);
+            if (top != null)
+            {
+                Choice haul = ForRopeTop(top);
+                if (haul != null) { haul.Run(); return; }
+            }
+
+            // otherwise act on the closest dropped travois next to the player
+            TravoisBigCarryItem nearest = null;
+            float best = 3f;
+            foreach (var t in PlacedTravois())
+            {
+                float d = Vector3.Distance(t.transform.position, player);
+                if (d < best) { best = d; nearest = t; }
+            }
+            if (nearest != null)
+            {
+                foreach (Choice c in ForTravois(nearest))
+                {
+                    if (c.Label == "UNTIE HAUL ROPE") continue; // untying stays a deliberate menu pick
+                    c.Run();
+                    return;
+                }
+            }
+            Message("THERE'S NOTHING TO HAUL HERE.");
+        }
+
+        // Paused haul and the player still standing at that rope's top: they're holding the weight.
+        internal static bool HoldingPausedHaul()
+        {
+            if (Running || !TravoisHaulMod.Enabled) return false;
+            Transform t = GameManager.GetPlayerTransform();
+            if (t == null) return false;
+            Vector3 player = t.position;
+            float near = Settings.settings.Reach + 5f;
+            foreach (var kv in HaulState.InScene())
+            {
+                if (!kv.Value.Paused) continue;
+                if (Vector3.Distance(player, kv.Value.Top) < near) return true;
+            }
+            return false;
+        }
+
+        internal static void Message(string text) => HUDMessage.AddMessage(text, false, false);
+    }
+}

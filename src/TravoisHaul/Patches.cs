@@ -1,0 +1,141 @@
+using System;
+using HarmonyLib;
+using Il2Cpp;
+using Il2CppTLD.BigCarry;
+using MelonLoader;
+
+namespace TravoisHaul
+{
+    internal static class Patches
+    {
+        // Adds the haul actions to the travois menu (the same one that offers CARRY and PICK UP).
+        [HarmonyPatch(typeof(TravoisBigCarryItem), nameof(TravoisBigCarryItem.BuildActionPickerData))]
+        private static class TravoisMenu
+        {
+            private static void Postfix(TravoisBigCarryItem __instance)
+            {
+                try
+                {
+                    var data = __instance.m_ActionPickerData;
+                    if (data == null) return;
+                    // borrow the travois's own icon, there's no rope one in this menu
+                    string sprite = data.Count > 0 ? data[0].m_SpriteName : "";
+                    foreach (Haul.Choice c in Haul.ForTravois(__instance))
+                    {
+                        Action run = c.Run;
+                        data.Add(new ActionPickerItemData(sprite, c.Label, run));
+                    }
+                }
+                catch (Exception e)
+                {
+                    MelonLogger.Error("Couldn't add the haul actions to the travois menu: " + e);
+                }
+            }
+        }
+
+        // At the top, the rope anchor offers the haul alongside TAKE ROPE when a travois is tied below.
+        [HarmonyPatch(typeof(RopeAnchorPoint), nameof(RopeAnchorPoint.PerformInteraction))]
+        private static class AnchorMenu
+        {
+            internal static bool passThrough;
+
+            private static bool Prefix(RopeAnchorPoint __instance)
+            {
+                if (passThrough || !TravoisHaulMod.Enabled || !__instance.m_RopeDeployed || __instance.m_Rope == null) return true;
+                try
+                {
+                    RopeClimb climb = null;
+                    foreach (RopeClimb c in Ropes.All())
+                        if (c.Rope.Pointer == __instance.m_Rope.Pointer) { climb = c; break; }
+                    Haul.Choice haul = Haul.ForRopeTop(climb);
+                    if (haul == null) return true;
+
+                    var picker = InterfaceManager.GetPanel<Panel_ActionPicker>();
+                    if (picker == null) return true;
+                    RopeAnchorPoint anchor = __instance;
+                    Action run = haul.Run;
+                    Action take = () =>
+                    {
+                        passThrough = true;
+                        try { anchor.PerformInteraction(); }
+                        finally { passThrough = false; }
+                    };
+                    var items = new Il2CppSystem.Collections.Generic.List<ActionPickerItemData>();
+                    items.Add(new ActionPickerItemData("", haul.Label, run));
+                    items.Add(new ActionPickerItemData("", Localization.Get("GAMEPLAY_TakeRope"), take));
+                    picker.ShowActionPicker(__instance.gameObject, items.Cast<Il2CppSystem.Collections.Generic.IEnumerable<ActionPickerItemData>>());
+                    return false;
+                }
+                catch (Exception e)
+                {
+                    MelonLogger.Error("Couldn't show the haul action at the rope anchor: " + e);
+                    return true;
+                }
+            }
+        }
+
+        // Carrying a tied travois unties it and gives the rope back.
+        [HarmonyPatch(typeof(TravoisBigCarryItem), nameof(TravoisBigCarryItem.OnCarried))]
+        private static class UntieOnCarry
+        {
+            private static void Postfix(TravoisBigCarryItem __instance, bool restoringCarry)
+            {
+                if (restoringCarry) return;
+                try { Haul.Untie(__instance.GUID); }
+                catch (Exception e) { MelonLogger.Error("Couldn't untie the haul rope: " + e); }
+            }
+        }
+
+        // So does picking an empty one up into the pack.
+        [HarmonyPatch(typeof(TravoisBigCarryItem), "PickupCallback")]
+        private static class UntieOnPickup
+        {
+            private static void Prefix(TravoisBigCarryItem __instance)
+            {
+                try { Haul.Untie(__instance.GUID); }
+                catch (Exception e) { MelonLogger.Error("Couldn't untie the haul rope: " + e); }
+            }
+        }
+
+        // Stamina recovery lives in PlayerMovement.Update (it calls AddSprintStamina with the per-hour rate).
+        // While the player is holding a paused haul, part of whatever it added is taken back.
+        [HarmonyPatch(typeof(PlayerMovement), "Update")]
+        private static class SlowRecovery
+        {
+            private static void Prefix(PlayerMovement __instance, out float __state)
+            {
+                __state = TravoisHaulMod.HoldingPausedHaul ? __instance.CurrentStamina : -1f;
+            }
+
+            private static void Postfix(PlayerMovement __instance, float __state)
+            {
+                if (__state < 0f) return;
+                float gained = __instance.CurrentStamina - __state;
+                if (gained <= 0f) return;
+                float keep = Settings.settings.PausedRecovery / 100f;
+                __instance.AddSprintStamina(-gained * (1f - keep));
+            }
+        }
+
+        // Haul data rides along with the game's own saves.
+        [HarmonyPatch(typeof(SaveGameSystem), "SaveGlobalData")]
+        private static class SaveData
+        {
+            private static void Postfix()
+            {
+                try { HaulState.Save(SaveGameSystem.GetCurrentSaveName()); }
+                catch (Exception e) { MelonLogger.Error("Couldn't save the haul data: " + e); }
+            }
+        }
+
+        [HarmonyPatch(typeof(SaveGameSystem), "RestoreGlobalData")]
+        private static class LoadData
+        {
+            private static void Postfix(string name)
+            {
+                try { HaulState.Load(name); }
+                catch (Exception e) { MelonLogger.Error("Couldn't load the haul data: " + e); }
+            }
+        }
+    }
+}

@@ -1,0 +1,112 @@
+# Travois Haul
+
+[![Total Downloads](https://img.shields.io/github/downloads/leatherneck6017/TLD-TravoisHaul/total.svg?label=total%20downloads)](https://github.com/leatherneck6017/TLD-TravoisHaul/releases)
+[![Latest Downloads](https://img.shields.io/github/downloads/leatherneck6017/TLD-TravoisHaul/latest/total.svg?label=latest%20downloads)](https://github.com/leatherneck6017/TLD-TravoisHaul/releases/latest)
+
+The game won't let a travois come with you past a rope climb, so a loaded travois usually means taking the long way around. Travois Haul gives you another option: tie a spare rope to it, climb up, and haul it up after you. Or lower it down from the top before you climb down.
+
+It isn't free. You never climb with the travois on your back, but hauling drains your stamina the same way climbing does, and a heavier travois drains it faster.
+
+## Features
+
+- TIE HAUL ROPE on a dropped travois at the bottom of a rope climb. It uses a spare rope from your pack.
+- Climb up as usual, then HAUL UP TRAVOIS from the rope anchor at the top (or press the haul key). Once it's up, the rope goes back in your pack with a little wear.
+- LOWER TRAVOIS on a dropped travois at the top of a rope climb. It also needs a spare rope, which stays tied until you pick the travois up at the bottom.
+- Stamina drains like it does when you're climbing the rope, scaled by how heavy the travois and everything in it is compared to what you can carry. You build up fatigue like you do on the rope, and game time passes too.
+- Run out of stamina and the haul pauses instead of failing. Canceling pauses it too. The travois stays where it started, and RESUME HAULING or RESUME LOWERING picks up from where you stopped, so you only pay for the part that's left.
+- While a haul is paused and you're still at the top of that rope, you're holding the weight, so stamina comes back slower than usual. Walk away, finish or untie and it's back to normal.
+- Picking up or carrying a tied travois unties it and gives the rope back, and any paused progress is reset. UNTIE HAUL ROPE in the travois menu does the same.
+- Tied ropes and paused hauls are saved with your game.
+
+## How to use it
+
+Going up:
+
+1. Drop the travois near the bottom of a deployed rope climb.
+2. Open the travois menu and choose TIE HAUL ROPE.
+3. Climb the rope.
+4. At the top, use the rope anchor and choose HAUL UP TRAVOIS, or press the haul key (H by default).
+
+Going down:
+
+1. Drop the travois near the top of a deployed rope climb.
+2. Open the travois menu and choose LOWER TRAVOIS.
+3. Climb down and pick the travois up. That unties it and the rope goes back in your pack.
+
+## Settings
+
+Open OPTIONS > MOD SETTINGS > TRAVOIS HAUL. Settings are saved in `Mods/TravoisHaul/TravoisHaul.json`.
+
+- ENABLED (default on): turns the mod on or off without uninstalling it.
+- HAUL KEY (default H): starts or resumes the haul at the top of a rope, and ties or lowers a travois you're standing next to. The travois menu and the rope anchor offer the same actions.
+- ROPE REACH (default 5 M): how close the travois has to be to the end of the rope, and how close you have to be to the top to haul.
+- STAMINA USE (default 100%): scales how much stamina hauling takes. At 100%, hauling a travois as heavy as your carry capacity costs what climbing does.
+- LOWERING EFFORT (default 60%): how much lowering costs compared to hauling up.
+- HAUL SPEED (default 50%): how fast the travois moves compared to your rested climbing speed. Slower takes longer, so it costs more stamina.
+- GAME MINUTES PER METER (default 1): how much game time passes for each meter of rope.
+- PAUSED RECOVERY (default 50%): how fast stamina comes back while you're holding a paused haul at the top.
+- ROPE WEAR (default 2%): how much condition the haul rope loses each time it hauls or lowers a travois all the way.
+- DEBUG LOG (default off): writes what the mod is doing to the MelonLoader log. Turn this on if something doesn't work, and include `MelonLoader/Latest.log` when you report it.
+
+## Requirements
+
+- The Long Dark (tested on v2.61)
+- MelonLoader v0.7.2
+- [ModSettings](https://github.com/DigitalzombieTLD/ModSettings)
+
+## Installation
+
+<details><summary>Instructions</summary>
+
+1. Download the latest release.
+2. Unzip it straight into your game's `Mods` folder (for example, `E:\SteamLibrary\steamapps\common\TheLongDark\Mods`), so it looks like this:
+
+   ```
+   TheLongDark
+   └── Mods
+       └── TravoisHaul
+           ├── TravoisHaul.dll
+           └── manifest.json
+   ```
+
+   Don't take the DLL out and drop it loose in `Mods`. MelonLoader only loads a mod in a subfolder when `manifest.json` is next to the DLL.
+3. Make sure ModSettings is installed too.
+4. Launch the game and set your options under OPTIONS > MOD SETTINGS > TRAVOIS HAUL.
+
+</details>
+
+## Good to know
+
+- It only works on rope climbs with a rope deployed. The rope you haul with is a second one, separate from the one you climb.
+- The travois has to land on a spot the game would let you drop it. If there's no room at the far end, the haul won't start.
+- There's no rope drawn between you and the travois yet. It just shows up at the other end when the haul's done.
+- Haul data is saved next to your saves in `Mods/TravoisHaul/saves/`, and it's only written when the game saves. If you quit without saving, a haul you did after your last save is forgotten along with everything else.
+
+## Credits
+
+- Hinterland Studio for creating this amazing game
+- DigitalzombieTLD for [ModSettings](https://github.com/DigitalzombieTLD/ModSettings)
+- The TLD Modding Discord for feedback and guidance
+
+## Building from Source
+
+<details><summary>Instructions</summary>
+
+1. Clone or open the project in Visual Studio / .NET SDK targeting `net6.0`.
+2. Update `TLDPath` in `src/TravoisHaul/TravoisHaul.csproj` to point to your The Long Dark installation directory (currently set to `E:\SteamLibrary\steamapps\common\TheLongDark`).
+3. Build the project so references from `$(TLDPath)\MelonLoader\net6\*.dll`, `$(TLDPath)\MelonLoader\Il2CppAssemblies\*.dll` and `$(TLDPath)\Mods\ModSettings.dll` resolve.
+4. On a successful build, `BuildActions.targets` copies `TravoisHaul.dll` and `manifest.json` into `Mods\TravoisHaul\` automatically.
+
+</details>
+
+## Issues
+
+If you run into any, please report them on the [GitHub Issues](https://github.com/leatherneck6017/TLD-TravoisHaul/issues) page or contact me directly on the [TLD Modding Discord](https://discord.gg/tldmodding) (@leatherneck6017).
+
+## AI Disclaimer
+
+AI tools were used during development for research and troubleshooting. All code was reviewed and tested in-game.
+
+## License
+
+This project is open source and available under the [MIT License](LICENSE.txt).
