@@ -2,6 +2,12 @@
 
 All notable changes to **Travois Haul** will be documented in this file.
 
+## [1.0.6] - 15-Dec-26
+
+### Changed
+- UNTIE and TAKE ROPE no longer use the rope popup's icon, which turned out to be the hand. The mod now looks for a sprite with "rope" or "climb" in its name in the game's atlases, and uses the recycle icon if it can't find one.
+- The first time a picker opens, the mod writes the sprite names it found to `Mods/TravoisHaul/sprite-candidates.txt`. To use a specific sprite, put its name in `Mods/TravoisHaul/rope-icon.txt`.
+
 ## [1.0.5] - 15-Dec-26
 
 ### Changed

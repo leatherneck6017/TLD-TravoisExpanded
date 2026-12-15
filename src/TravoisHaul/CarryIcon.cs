@@ -2,12 +2,13 @@ using System;
 using System.Collections.Generic;
 using Il2Cpp;
 using MelonLoader;
+using System.IO;
 using UnityEngine;
 
 namespace TravoisHaul
 {
     // Borrows icons the game draws elsewhere for the travois and rope anchor pickers:
-    // the HUD's travois-towing icon for CARRY, and the rope icon from the deploy/take rope popup for UNTIE and TAKE ROPE.
+    // the HUD's travois-towing icon for CARRY, and a rope icon found by name in the game's atlases for UNTIE and TAKE ROPE.
     internal static class BorrowedIcons
     {
         private class Borrowed
@@ -38,7 +39,8 @@ namespace TravoisHaul
             },
         };
 
-        // The popup that shows while deploying or taking a rope has its own rope icon, set on its sprite.
+        // The popup that shows while deploying or taking a rope turned out to use the hand icon, so the rope icon is
+        // looked for by name instead: the HUD climb icon if it's something else, then any atlas sprite named after a rope.
         private static AccelTimePopup RopePopup()
         {
             if (!InterfaceManager.TryGetPanel<Panel_HUD>(out Panel_HUD hud) || hud == null) return null;
@@ -49,22 +51,171 @@ namespace TravoisHaul
         {
             Label = "rope",
             Fallback = "ico_dismantle",
-            SourceSprite = () =>
-            {
-                AccelTimePopup popup = RopePopup();
-                return popup != null ? popup.m_Sprite_Action : null;
-            },
-            SourceName = () =>
-            {
-                AccelTimePopup popup = RopePopup();
-                if (popup == null) return null;
-                if (!string.IsNullOrEmpty(popup.m_IconNameTakingRope)) return popup.m_IconNameTakingRope;
-                return popup.m_IconNameDeployingRope;
-            },
         };
 
+        private static bool ropeSearched;
+
         internal static string CarryName => Name(Carry);
-        internal static string RopeName => Name(Rope);
+        internal static string RopeName
+        {
+            get
+            {
+                if (!ropeSearched) FindRopeIcon();
+                return Rope.Sprite ?? Rope.Fallback;
+            }
+        }
+
+        private static string ModDir => Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "TravoisHaul");
+
+        private static bool LooksLikeHand(string name, string popupName, string popupDeployName) =>
+            string.IsNullOrEmpty(name)
+            || name.Equals("ico_climb", StringComparison.OrdinalIgnoreCase)
+            || (!string.IsNullOrEmpty(popupName) && name.Equals(popupName, StringComparison.OrdinalIgnoreCase))
+            || (!string.IsNullOrEmpty(popupDeployName) && name.Equals(popupDeployName, StringComparison.OrdinalIgnoreCase));
+
+        // Runs once, the first time a picker asks for the rope icon.
+        private static void FindRopeIcon()
+        {
+            ropeSearched = true;
+            var report = new List<string>();
+            try
+            {
+                string popupTake = null, popupDeploy = null;
+                AccelTimePopup popup = RopePopup();
+                if (popup != null)
+                {
+                    popupTake = popup.m_IconNameTakingRope;
+                    popupDeploy = popup.m_IconNameDeployingRope;
+                }
+                report.Add($"Popup take rope icon: '{popupTake}', deploy rope icon: '{popupDeploy}' (both showed the hand)");
+
+                string climbCenter = null;
+                UIAtlas climbCenterAtlas = null;
+                if (InterfaceManager.TryGetPanel<Panel_HUD>(out Panel_HUD hud) && hud != null && hud.m_Sprite_ClimbCenter != null)
+                {
+                    climbCenter = hud.m_Sprite_ClimbCenter.spriteName;
+                    climbCenterAtlas = hud.m_Sprite_ClimbCenter.atlas;
+                }
+                report.Add($"HUD climb center icon: '{climbCenter}', atlas '{(climbCenterAtlas != null ? climbCenterAtlas.name : "none")}'");
+
+                // every loaded atlas and the sprites in it whose name mentions rope or climb
+                var candidates = new List<(string AtlasName, UIAtlas Atlas, string Sprite)>();
+                var atlases = Resources.FindObjectsOfTypeAll<UIAtlas>();
+                int atlasCount = 0;
+                if (atlases != null)
+                {
+                    for (int i = 0; i < atlases.Length; i++)
+                    {
+                        UIAtlas atlas = atlases[i];
+                        if (atlas == null) continue;
+                        atlasCount++;
+                        var list = atlas.spriteList;
+                        if (list == null) continue;
+                        var hits = new List<string>();
+                        for (int j = 0; j < list.Count; j++)
+                        {
+                            UISpriteData sd = list[j];
+                            if (sd == null || string.IsNullOrEmpty(sd.name)) continue;
+                            string lower = sd.name.ToLowerInvariant();
+                            if (lower.Contains("rope") || lower.Contains("climb"))
+                            {
+                                hits.Add(sd.name);
+                                candidates.Add((atlas.name, atlas, sd.name));
+                            }
+                        }
+                        report.Add($"{atlas.name}: {(hits.Count > 0 ? string.Join(", ", hits) : "(no rope or climb sprites)")}");
+                    }
+                }
+                report.Insert(0, $"Travois Haul sprite candidates, {atlasCount} atlas(es) scanned. Names containing 'rope' or 'climb':");
+
+                // an override file wins: one line with the sprite name, optionally "atlas name:sprite name"
+                string choice = null, source = null;
+                UIAtlas choiceAtlas = null;
+                string overridePath = Path.Combine(ModDir, "rope-icon.txt");
+                if (File.Exists(overridePath))
+                {
+                    string line = File.ReadAllText(overridePath).Trim();
+                    if (line.Length > 0)
+                    {
+                        string wantAtlas = null, wantSprite = line;
+                        int colon = line.IndexOf(':');
+                        if (colon > 0) { wantAtlas = line.Substring(0, colon).Trim(); wantSprite = line.Substring(colon + 1).Trim(); }
+                        foreach (var c in AllSprites(atlases))
+                        {
+                            if (!c.Sprite.Equals(wantSprite, StringComparison.OrdinalIgnoreCase)) continue;
+                            if (wantAtlas != null && !c.AtlasName.Equals(wantAtlas, StringComparison.OrdinalIgnoreCase)) continue;
+                            choice = c.Sprite; choiceAtlas = c.Atlas; source = "override file rope-icon.txt";
+                            break;
+                        }
+                        if (choice == null) report.Add($"Override '{line}' wasn't found in any atlas");
+                    }
+                }
+
+                if (choice == null && !LooksLikeHand(climbCenter, popupTake, popupDeploy) && climbCenterAtlas != null)
+                {
+                    choice = climbCenter; choiceAtlas = climbCenterAtlas; source = "HUD climb center icon";
+                }
+
+                if (choice == null)
+                {
+                    int bestScore = int.MinValue;
+                    foreach (var c in candidates)
+                    {
+                        if (LooksLikeHand(c.Sprite, popupTake, popupDeploy)) continue;
+                        string lower = c.Sprite.ToLowerInvariant();
+                        int score = lower.Contains("rope") ? 100 : 10;
+                        if (lower.Contains("climb") && lower.Contains("rope")) score += 20;
+                        if (lower.StartsWith("ico")) score += 5;
+                        if (score > bestScore) { bestScore = score; choice = c.Sprite; choiceAtlas = c.Atlas; source = "atlas scan"; }
+                    }
+                }
+
+                if (choice != null)
+                {
+                    Rope.Sprite = choice;
+                    Rope.Atlas = choiceAtlas;
+                }
+                string result = choice != null
+                    ? $"Chosen rope icon: '{choice}' from atlas '{(choiceAtlas != null ? choiceAtlas.name : "none")}' ({source})"
+                    : "No rope icon found, UNTIE and TAKE ROPE keep ico_dismantle";
+                report.Add(result);
+                report.Add("To pick another sprite, put its name (or atlas:sprite) in Mods/TravoisHaul/rope-icon.txt and restart the game.");
+                MelonLogger.Msg("[TravoisHaul] " + result);
+            }
+            catch (Exception e)
+            {
+                report.Add("Sprite scan failed: " + e);
+                MelonLogger.Error("Couldn't look for a rope icon: " + e);
+            }
+
+            try
+            {
+                Directory.CreateDirectory(ModDir);
+                File.WriteAllLines(Path.Combine(ModDir, "sprite-candidates.txt"), report);
+            }
+            catch (Exception e)
+            {
+                MelonLogger.Error("Couldn't write the sprite candidate list: " + e);
+            }
+        }
+
+        private static IEnumerable<(string AtlasName, UIAtlas Atlas, string Sprite)> AllSprites(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppArrayBase<UIAtlas> atlases)
+        {
+            if (atlases == null) yield break;
+            for (int i = 0; i < atlases.Length; i++)
+            {
+                UIAtlas atlas = atlases[i];
+                if (atlas == null || atlas.spriteList == null) continue;
+                var list = atlas.spriteList;
+                for (int j = 0; j < list.Count; j++)
+                {
+                    UISpriteData sd = list[j];
+                    if (sd == null || string.IsNullOrEmpty(sd.name)) continue;
+                    yield return (atlas.name, atlas, sd.name);
+                }
+            }
+        }
+
 
         // Falls back until the source can be read, then keeps the name.
         private static string Name(Borrowed b)
