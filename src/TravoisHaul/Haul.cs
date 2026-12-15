@@ -321,12 +321,13 @@ namespace TravoisHaul
 
         internal static readonly Dictionary<string, string> Text = new Dictionary<string, string>
         {
-            ["TRAVOISHAUL_TIE"] = "TIE HAUL ROPE",
-            ["TRAVOISHAUL_UNTIE"] = "UNTIE HAUL ROPE",
-            ["TRAVOISHAUL_LOWER"] = "LOWER TRAVOIS",
-            ["TRAVOISHAUL_RESUME_LOWER"] = "RESUME LOWERING",
-            ["TRAVOISHAUL_HAUL"] = "HAUL UP TRAVOIS",
-            ["TRAVOISHAUL_RESUME_HAUL"] = "RESUME HAULING",
+            ["TRAVOISHAUL_TIE"] = "TIE ROPE",
+            ["TRAVOISHAUL_UNTIE"] = "UNTIE",
+            ["TRAVOISHAUL_LOWER"] = "LOWER",
+            ["TRAVOISHAUL_RESUME_LOWER"] = "RESUME",
+            ["TRAVOISHAUL_HAUL"] = "HAUL UP",
+            ["TRAVOISHAUL_RESUME_HAUL"] = "RESUME",
+            ["TRAVOISHAUL_TAKE"] = "TAKE ROPE",
         };
 
         internal class Choice

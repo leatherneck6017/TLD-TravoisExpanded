@@ -2,6 +2,12 @@
 
 All notable changes to **Travois Haul** will be documented in this file.
 
+## [1.0.2] - 15-Dec-26
+
+### Fixed
+- HAUL UP no longer says there's no room when there's open ground at the top. The anchor rock check was counting the whole ledge floor as the anchor, so every spot was rejected. It now only counts the anchor itself, and keeps the travois off the top of the rock by looking for spots that stand higher than the ground around them.
+- Shortened the picker labels so they don't overlap: TIE ROPE, UNTIE, LOWER, HAUL UP, RESUME and TAKE ROPE.
+
 ## [1.0.1] - 15-Dec-26
 
 ### Fixed

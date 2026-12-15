@@ -9,13 +9,13 @@ It isn't free. You never climb with the travois on your back, but hauling drains
 
 ## Features
 
-- TIE HAUL ROPE on a dropped travois at the bottom of a rope climb. It uses a spare rope from your pack.
-- Climb up as usual, then HAUL UP TRAVOIS from the rope anchor at the top (or press the haul key). Once it's up, the rope goes back in your pack with a little wear.
-- LOWER TRAVOIS on a dropped travois at the top of a rope climb. It also needs a spare rope, which stays tied until you pick the travois up at the bottom.
+- TIE ROPE on a dropped travois at the bottom of a rope climb. It uses a spare rope from your pack.
+- Climb up as usual, then HAUL UP from the rope anchor at the top (or press the haul key). Once it's up, the rope goes back in your pack with a little wear.
+- LOWER on a dropped travois at the top of a rope climb. It also needs a spare rope, which stays tied until you pick the travois up at the bottom.
 - Stamina drains like it does when you're climbing the rope, scaled by how heavy the travois and everything in it is compared to what you can carry. Even an empty travois takes half of climbing effort, and one as heavy as your carry capacity takes one and a half times it. The stamina bar shows while you haul, and you build up fatigue like you do on the rope, and game time passes too.
-- Run out of stamina and the haul pauses instead of failing. Canceling pauses it too. The travois stays where it started, and RESUME HAULING or RESUME LOWERING picks up from where you stopped, so you only pay for the part that's left.
+- Run out of stamina and the haul pauses instead of failing. Canceling pauses it too. The travois stays where it started, and RESUME picks up from where you stopped, so you only pay for the part that's left.
 - While a haul is paused and you're still at the top of that rope, you're holding the weight, so stamina comes back slower than usual. Walk away, finish or untie and it's back to normal.
-- Picking up or carrying a tied travois unties it and gives the rope back, and any paused progress is reset. UNTIE HAUL ROPE in the travois menu does the same.
+- Picking up or carrying a tied travois unties it and gives the rope back, and any paused progress is reset. UNTIE in the travois menu does the same.
 - Tied ropes and paused hauls are saved with your game.
 
 ## How to use it
@@ -23,14 +23,14 @@ It isn't free. You never climb with the travois on your back, but hauling drains
 Going up:
 
 1. Drop the travois near the bottom of a deployed rope climb.
-2. Open the travois menu and choose TIE HAUL ROPE.
+2. Open the travois menu and choose TIE ROPE.
 3. Climb the rope.
-4. At the top, use the rope anchor and choose HAUL UP TRAVOIS, or press the haul key (H by default).
+4. At the top, use the rope anchor and choose HAUL UP, or press the haul key (H by default).
 
 Going down:
 
 1. Drop the travois near the top of a deployed rope climb.
-2. Open the travois menu and choose LOWER TRAVOIS.
+2. Open the travois menu and choose LOWER.
 3. Climb down and pick the travois up. That unties it and the rope goes back in your pack.
 
 ## Settings

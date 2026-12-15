@@ -64,9 +64,7 @@ namespace TravoisHaul
                 if (passThrough || !TravoisHaulMod.Enabled || !__instance.m_RopeDeployed || __instance.m_Rope == null) return true;
                 try
                 {
-                    RopeClimb climb = null;
-                    foreach (RopeClimb c in Ropes.All())
-                        if (c.Rope.Pointer == __instance.m_Rope.Pointer) { climb = c; break; }
+                    RopeClimb climb = Ropes.ForAnchor(__instance);
                     Haul.Choice haul = Haul.ForRopeTop(climb);
                     if (haul == null) return true;
 
@@ -82,7 +80,7 @@ namespace TravoisHaul
                     };
                     var items = new Il2CppSystem.Collections.Generic.List<ActionPickerItemData>();
                     items.Add(new ActionPickerItemData(haul.Icon, haul.Key, run));
-                    items.Add(new ActionPickerItemData(Haul.UntieIcon, "GAMEPLAY_TakeRope", take));
+                    items.Add(new ActionPickerItemData(Haul.UntieIcon, "TRAVOISHAUL_TAKE", take));
                     picker.ShowActionPicker(__instance.gameObject, items.Cast<Il2CppSystem.Collections.Generic.IEnumerable<ActionPickerItemData>>());
                     return false;
                 }

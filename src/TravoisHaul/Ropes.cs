@@ -37,10 +37,13 @@ namespace TravoisHaul
         private const float MinSlopeNormalY = 0.82f;
 
         // Ropes that aren't deployed are inactive, and FindObjectsOfType skips inactive objects.
-        internal static List<RopeClimb> All()
+        internal static List<RopeClimb> All() => All(UnityEngine.Object.FindObjectsOfType<Rope>());
+
+        private static List<RopeClimb> All(Rope[] ropes)
         {
             var list = new List<RopeClimb>();
-            var ledges = UnityEngine.Object.FindObjectsOfType<RopeLedge>();
+            // ledges can be switched off while nobody is on the rope, so look at inactive ones too
+            var ledges = UnityEngine.Object.FindObjectsOfType<RopeLedge>(true);
             foreach (Rope rope in UnityEngine.Object.FindObjectsOfType<Rope>())
             {
                 if (rope == null || rope.m_Spline == null) continue;
@@ -51,12 +54,20 @@ namespace TravoisHaul
                 else { climb.Top = b; climb.Bottom = a; }
 
                 climb.Anchor = RopeAnchorPoint.LookupAnchorPointFromRope(rope);
+                RopeLedge match = null;
+                float matchDist = 6f;
                 foreach (RopeLedge ledge in ledges)
                 {
-                    if (ledge == null || ledge.m_Rope == null || ledge.m_Rope.Pointer != rope.Pointer) continue;
-                    if (ledge.m_DismountPoint != null) climb.Dismount = ledge.m_DismountPoint;
-                    else if (ledge.m_LedgeAccess != null && ledge.m_LedgeAccess.m_ExitPoint != null) climb.Dismount = ledge.m_LedgeAccess.m_ExitPoint;
-                    break;
+                    if (ledge == null) continue;
+                    if (ledge.m_Rope != null && ledge.m_Rope.Pointer == rope.Pointer) { match = ledge; break; }
+                    // a ledge tied to the other rope object of the same climb still sits at this rope's top
+                    float d = Vector3.Distance(ledge.transform.position, climb.Top);
+                    if (d < matchDist) { matchDist = d; match = ledge; }
+                }
+                if (match != null)
+                {
+                    if (match.m_DismountPoint != null) climb.Dismount = match.m_DismountPoint;
+                    else if (match.m_LedgeAccess != null && match.m_LedgeAccess.m_ExitPoint != null) climb.Dismount = match.m_LedgeAccess.m_ExitPoint;
                 }
 
                 Vector3 away = Flat(climb.Top - climb.Bottom);
@@ -170,6 +181,10 @@ namespace TravoisHaul
                 if (dy > MaxHigher) { Reject(label, $"{dy:0.00} m higher than the start"); continue; }
                 if (dy < -MaxLower) { Reject(label, $"{-dy:0.00} m below the start"); continue; }
                 if (hit.normal.y < MinSlopeNormalY) { Reject(label, $"too steep (normal y {hit.normal.y:0.00})"); continue; }
+                // the anchor's rock is often the same collider as the ledge floor, so judge by shape: a spot on the rock
+                // stands higher than the floor around it, while open floor is level with its surroundings
+                if (top && climb.Anchor != null && OnRaisedSpot(hit.point, c.Dir, player, travois.transform, out string raised))
+                { Reject(label, raised); continue; }
 
                 Vector3 flatDir = Flat(c.Dir).normalized;
                 Quaternion facing = Quaternion.FromToRotation(Vector3.up, hit.normal) * Quaternion.LookRotation(flatDir, Vector3.up);
@@ -215,7 +230,7 @@ namespace TravoisHaul
                 Collider col = h.collider;
                 if (col == null || IsMine(col.transform, player) || IsMine(col.transform, travois)) continue;
                 if (col.GetComponentInParent<Rope>() != null) continue;
-                if (InAnchor(col, anchor)) { why = "the ground there is the anchor rock"; return false; }
+                if (InAnchor(col, anchor)) { why = "the ground there belongs to the anchor (" + col.name + ")"; return false; }
                 hit = h;
                 return true;
             }
@@ -247,17 +262,78 @@ namespace TravoisHaul
 
         private static bool IsMine(Transform t, Transform root) => root != null && (t == root || t.IsChildOf(root));
 
-        // On the anchor object, or on something the anchor object hangs from.
+        // Only the anchor object itself and what's attached to it. The rock it's mounted on is usually the whole ledge
+        // floor, so counting that rock (or anything sharing its parent) threw out every spot on open ground.
         private static bool InAnchor(Collider col, RopeAnchorPoint anchor)
         {
-            if (col.GetComponentInParent<RopeAnchorPoint>() != null) return true;
-            if (anchor == null) return false;
+            if (anchor == null) return col.GetComponent<RopeAnchorPoint>() != null;
             Transform at = anchor.transform;
             Transform ct = col.transform;
-            if (ct == at || ct.IsChildOf(at)) return true;
-            // the rock the anchor is parented to, but not whatever big root sits above that
-            Transform parent = at.parent;
-            return parent != null && (ct == parent || ct.IsChildOf(parent)) && parent.childCount < 12;
+            return ct == at || ct.IsChildOf(at);
+        }
+
+        private const float RaisedBy = 0.45f;
+
+        // True when the spot sits on something that rises above the ground beside it, like the top of the anchor rock.
+        private static bool OnRaisedSpot(Vector3 spot, Vector3 dir, Transform player, Transform travois, out string why)
+        {
+            why = null;
+            Vector3 side = Vector3.Cross(Vector3.up, dir).normalized;
+            Vector3[] offsets = { dir * 1.2f, -dir * 1.2f, side * 1.2f, -side * 1.2f };
+            int lower = 0, sampled = 0;
+            foreach (Vector3 o in offsets)
+            {
+                if (!GroundHeight(spot + o, spot.y + 3f, player, travois, out float y)) continue;
+                sampled++;
+                if (spot.y - y > RaisedBy) lower++;
+            }
+            if (sampled >= 2 && lower * 2 >= sampled)
+            {
+                why = $"on a raised spot, {lower} of {sampled} nearby points are more than {RaisedBy:0.00} m lower";
+                return true;
+            }
+            return false;
+        }
+
+        private static bool GroundHeight(Vector3 point, float fromY, Transform player, Transform travois, out float y)
+        {
+            y = 0f;
+            var hits = Physics.RaycastAll(new Vector3(point.x, fromY, point.z), Vector3.down, 8f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (hits == null) return false;
+            float best = float.MinValue;
+            bool found = false;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null || IsMine(col.transform, player) || IsMine(col.transform, travois)) continue;
+                if (col.GetComponentInParent<Rope>() != null) continue;
+                if (hits[i].point.y > best) { best = hits[i].point.y; found = true; }
+            }
+            y = best;
+            return found;
+        }
+
+        // The rope the player uses, found from the anchor so the ledge and anchor lookups line up with it.
+        internal static RopeClimb ForAnchor(RopeAnchorPoint anchor)
+        {
+            if (anchor == null) return null;
+            var climbs = All();
+            foreach (var c in climbs)
+                if (c.Anchor != null && c.Anchor.Pointer == anchor.Pointer) return c;
+            foreach (var c in climbs)
+            {
+                if (anchor.m_Rope != null && c.Rope.Pointer == anchor.m_Rope.Pointer) return c;
+                if (anchor.m_RopeShort != null && c.Rope.Pointer == anchor.m_RopeShort.Pointer) return c;
+            }
+            Vector3 p = anchor.transform.position;
+            RopeClimb best = null;
+            float bestDist = 8f;
+            foreach (var c in climbs)
+            {
+                float d = Vector3.Distance(c.Top, p);
+                if (d < bestDist) { bestDist = d; best = c; }
+            }
+            return best;
         }
 
         private static Vector3 GroundAt(Vector3 near, Vector3 fallback)
