@@ -34,13 +34,43 @@ namespace TravoisHaul
 
         // ---------- finding things ----------
 
+        // Travois register themselves when they start up and leave when destroyed, so nothing has to scan the scene.
+        private static readonly List<TravoisBigCarryItem> knownTravois = new List<TravoisBigCarryItem>();
+        private static bool travoisSeeded;
+
+        internal static void RegisterTravois(TravoisBigCarryItem t)
+        {
+            if (t == null) return;
+            foreach (var k in knownTravois)
+                if (k != null && k.Pointer == t.Pointer) return;
+            knownTravois.Add(t);
+        }
+
+        internal static void ForgetTravois(TravoisBigCarryItem t)
+        {
+            if (t == null) return;
+            knownTravois.RemoveAll(k => k == null || k.Pointer == t.Pointer);
+        }
+
+        // once per scene, in case a travois started before the mod could see it
+        internal static void SeedTravois()
+        {
+            knownTravois.Clear();
+            foreach (TravoisBigCarryItem t in UnityEngine.Object.FindObjectsOfType<TravoisBigCarryItem>(true))
+                RegisterTravois(t);
+            travoisSeeded = true;
+        }
+
         internal static List<TravoisBigCarryItem> PlacedTravois()
         {
+            if (!travoisSeeded) SeedTravois();
             var list = new List<TravoisBigCarryItem>();
             BigCarryItem carried = BigCarrySystem.Instance != null ? BigCarrySystem.Instance.CarriedItem : null;
-            foreach (TravoisBigCarryItem t in UnityEngine.Object.FindObjectsOfType<TravoisBigCarryItem>())
+            knownTravois.RemoveAll(k => k == null);
+            foreach (TravoisBigCarryItem t in knownTravois)
             {
-                if (t == null) continue;
+                // same as the old scene search, which only saw active objects
+                if (!t.gameObject.activeInHierarchy) continue;
                 if (carried != null && carried.Pointer == t.Pointer) continue;
                 list.Add(t);
             }

@@ -2,6 +2,11 @@
 
 All notable changes to **Travois Haul** will be documented in this file.
 
+## [1.0.3] - 15-Dec-26
+
+### Fixed
+- Fixed the hitches when you used the rope anchor, opened the travois menu or pressed the haul key. The mod no longer searches the whole scene for ropes and travois every time. It keeps a list for the current scene and updates it when the scene changes or a rope is deployed or taken.
+
 ## [1.0.2] - 15-Dec-26
 
 ### Fixed

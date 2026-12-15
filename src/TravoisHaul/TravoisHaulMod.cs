@@ -1,3 +1,4 @@
+using System;
 using Il2Cpp;
 using MelonLoader;
 using UnityEngine;
@@ -20,6 +21,10 @@ namespace TravoisHaul
         {
             // back at the main menu nothing from the last game should hang around
             if (sceneName == "MainMenu") HaulState.Clear();
+            // ropes and travois belong to the scene, so rebuild both lists once here instead of searching every time
+            Ropes.Invalidate();
+            try { Haul.SeedTravois(); }
+            catch (Exception e) { MelonLogger.Error("Couldn't list the travois in this scene: " + e); }
         }
 
         public override void OnUpdate()
@@ -28,11 +33,12 @@ namespace TravoisHaul
             Haul.Update();
 
             // checking distances every frame isn't needed for a recovery tweak
-            holdCheckTimer -= Time.deltaTime;
+            holdCheckTimer -= Time.unscaledDeltaTime;
             if (holdCheckTimer <= 0f)
             {
-                holdCheckTimer = 0.5f;
-                HoldingPausedHaul = Haul.HoldingPausedHaul();
+                holdCheckTimer = 0.25f;
+                // only worth checking while a haul is paused somewhere in this scene
+                HoldingPausedHaul = Enabled && HaulState.HasPausedInScene() && Haul.HoldingPausedHaul();
             }
 
             if (!Enabled || Haul.Running) return;

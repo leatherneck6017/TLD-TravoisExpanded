@@ -81,6 +81,13 @@ namespace TravoisHaul
             }
         }
 
+        internal static bool HasPausedInScene()
+        {
+            foreach (var kv in InScene())
+                if (kv.Value.Paused) return true;
+            return false;
+        }
+
         internal static IEnumerable<KeyValuePair<string, HaulRecord>> InScene()
         {
             string scene = GameManager.m_ActiveScene;

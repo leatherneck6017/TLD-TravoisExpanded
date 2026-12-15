@@ -92,6 +92,26 @@ namespace TravoisHaul
             }
         }
 
+        // Keep the travois list up to date without searching the scene.
+        [HarmonyPatch(typeof(TravoisBigCarryItem), "Start")]
+        private static class TravoisStarted
+        {
+            private static void Postfix(TravoisBigCarryItem __instance) => Haul.RegisterTravois(__instance);
+        }
+
+        [HarmonyPatch(typeof(TravoisBigCarryItem), "OnDestroy")]
+        private static class TravoisDestroyed
+        {
+            private static void Prefix(TravoisBigCarryItem __instance) => Haul.ForgetTravois(__instance);
+        }
+
+        // Deploying or taking a rope changes which ropes are around.
+        [HarmonyPatch(typeof(RopeAnchorPoint), "SetRopeActiveState")]
+        private static class RopeStateChanged
+        {
+            private static void Postfix() => Ropes.Invalidate();
+        }
+
         // The picker looks its labels up by key, so the mod's own keys have to answer here.
         [HarmonyPatch(typeof(Localization), nameof(Localization.Get), new[] { typeof(string) })]
         private static class OwnText

@@ -36,10 +36,39 @@ namespace TravoisHaul
         private const float MaxLower = 1.0f;     // or drop away below it
         private const float MinSlopeNormalY = 0.82f;
 
-        // Ropes that aren't deployed are inactive, and FindObjectsOfType skips inactive objects.
-        internal static List<RopeClimb> All() => All(UnityEngine.Object.FindObjectsOfType<Rope>());
+        // Scanning the scene for ropes and ledges is slow, so the result is kept until the scene changes or a rope
+        // is deployed or taken.
+        private static List<RopeClimb> cached;
+        private static string cachedScene;
 
-        private static List<RopeClimb> All(Rope[] ropes)
+        internal static void Invalidate()
+        {
+            cached = null;
+        }
+
+        // Ropes that aren't deployed are inactive, and FindObjectsOfType skips inactive objects.
+        internal static List<RopeClimb> All()
+        {
+            string scene = GameManager.m_ActiveScene;
+            if (cached == null || cachedScene != scene)
+            {
+                cached = Build(UnityEngine.Object.FindObjectsOfType<Rope>());
+                cachedScene = scene;
+                TravoisHaulMod.Debug($"Cached {cached.Count} deployed rope(s) in {scene}");
+            }
+            else
+            {
+                // a rope that got switched off some other way shouldn't stay in the list
+                for (int i = 0; i < cached.Count; i++)
+                {
+                    Rope rope = cached[i].Rope;
+                    if (rope == null || !rope.gameObject.activeInHierarchy) { cached = Build(UnityEngine.Object.FindObjectsOfType<Rope>()); break; }
+                }
+            }
+            return cached;
+        }
+
+        private static List<RopeClimb> Build(Rope[] ropes)
         {
             var list = new List<RopeClimb>();
             // ledges can be switched off while nobody is on the rope, so look at inactive ones too
