@@ -2,6 +2,11 @@
 
 All notable changes to **Travois Haul** will be documented in this file.
 
+## [1.0.4] - 15-Dec-26
+
+### Changed
+- The CARRY entry in the travois menu now uses the travois icon from the HUD, drawn in the same color as the other picker icons. If that icon can't be read, it keeps the old carry icon.
+
 ## [1.0.3] - 15-Dec-26
 
 ### Fixed

@@ -30,7 +30,7 @@ namespace TravoisHaul
                         if (item == null || !string.IsNullOrEmpty(item.m_LocID)) continue;
                         if (__instance.m_CarryPickerData != null && item.Pointer == __instance.m_CarryPickerData.Pointer)
                         {
-                            item.m_SpriteName = "ico_carry";
+                            item.m_SpriteName = CarryIcon.Name;
                             item.m_LocID = "GAMEPLAY_Carry";
                         }
                         else if (__instance.m_PickupPickerData != null && item.Pointer == __instance.m_PickupPickerData.Pointer)
@@ -110,6 +110,17 @@ namespace TravoisHaul
         private static class RopeStateChanged
         {
             private static void Postfix() => Ropes.Invalidate();
+        }
+
+        // The CARRY entry borrows the HUD's travois icon, which may live in another atlas or be tinted orange.
+        [HarmonyPatch(typeof(Panel_ActionPicker), "EnableWithCurrentList")]
+        private static class PickerIcons
+        {
+            private static void Postfix(Panel_ActionPicker __instance)
+            {
+                try { CarryIcon.Apply(__instance); }
+                catch (Exception e) { MelonLogger.Error("Couldn't set the CARRY icon: " + e); }
+            }
         }
 
         // The picker looks its labels up by key, so the mod's own keys have to answer here.
