@@ -396,7 +396,7 @@ namespace TravoisHaul
                 if (climb != null)
                     list.Add(new Choice { Key = record.Progress > 0f ? "TRAVOISHAUL_RESUME_LOWER" : "TRAVOISHAUL_LOWER", Run = () => Start(guid, record, travois, climb) });
             }
-            list.Add(new Choice { Key = "TRAVOISHAUL_UNTIE", Icon = UntieIcon, Run = () => Untie(guid) });
+            list.Add(new Choice { Key = "TRAVOISHAUL_UNTIE", Icon = BorrowedIcons.RopeName, Run = () => Untie(guid) });
             return list;
         }
 

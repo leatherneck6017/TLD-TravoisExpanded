@@ -30,7 +30,7 @@ namespace TravoisHaul
                         if (item == null || !string.IsNullOrEmpty(item.m_LocID)) continue;
                         if (__instance.m_CarryPickerData != null && item.Pointer == __instance.m_CarryPickerData.Pointer)
                         {
-                            item.m_SpriteName = CarryIcon.Name;
+                            item.m_SpriteName = BorrowedIcons.CarryName;
                             item.m_LocID = "GAMEPLAY_Carry";
                         }
                         else if (__instance.m_PickupPickerData != null && item.Pointer == __instance.m_PickupPickerData.Pointer)
@@ -80,7 +80,7 @@ namespace TravoisHaul
                     };
                     var items = new Il2CppSystem.Collections.Generic.List<ActionPickerItemData>();
                     items.Add(new ActionPickerItemData(haul.Icon, haul.Key, run));
-                    items.Add(new ActionPickerItemData(Haul.UntieIcon, "TRAVOISHAUL_TAKE", take));
+                    items.Add(new ActionPickerItemData(BorrowedIcons.RopeName, "TRAVOISHAUL_TAKE", take));
                     picker.ShowActionPicker(__instance.gameObject, items.Cast<Il2CppSystem.Collections.Generic.IEnumerable<ActionPickerItemData>>());
                     return false;
                 }
@@ -118,7 +118,7 @@ namespace TravoisHaul
         {
             private static void Postfix(Panel_ActionPicker __instance)
             {
-                try { CarryIcon.Apply(__instance); }
+                try { BorrowedIcons.Apply(__instance); }
                 catch (Exception e) { MelonLogger.Error("Couldn't set the CARRY icon: " + e); }
             }
         }

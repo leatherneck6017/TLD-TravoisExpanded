@@ -2,6 +2,11 @@
 
 All notable changes to **Travois Haul** will be documented in this file.
 
+## [1.0.5] - 15-Dec-26
+
+### Changed
+- UNTIE and TAKE ROPE now use the rope icon the game shows while deploying or taking a rope, instead of the recycle icon. If that icon can't be read, they keep the old icon.
+
 ## [1.0.4] - 15-Dec-26
 
 ### Changed
