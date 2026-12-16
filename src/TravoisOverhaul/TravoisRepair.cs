@@ -71,11 +71,7 @@ namespace TravoisOverhaul
             var tools = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<ToolsItem>(ToolNames.Length);
             for (int i = 0; i < ToolNames.Length; i++)
             {
-                GameObject go = Template(ToolNames[i]);
-                ToolsItem tool = go.GetComponent<ToolsItem>();
-                if (tool == null) tool = go.GetComponentInChildren<ToolsItem>(true);
-                if (tool == null) throw new Exception(ToolNames[i] + " has no ToolsItem");
-                tools[i] = tool;
+                tools[i] = ToolChoice(ToolNames[i]);
             }
             repairable.m_RequiredGear = materials;
             repairable.m_RequiredGearUnits = units;
@@ -88,6 +84,45 @@ namespace TravoisOverhaul
             repairable.m_DurationMinutes = Mathf.Clamp(Settings.settings.RepairMinutes, 5, 240);
             if (repairable.m_RepairAudio == null) repairable.m_RepairAudio = "";
             TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair set up on " + gi.name + ": +" + repairable.m_ConditionIncrease + "%, " + repairable.m_DurationMinutes + " min");
+        }
+
+        // Use the real tool prefab, not our hidden copy. The game adds each choice's alternate tools and only
+        // skips ones that are the same object, so a copy makes the base knife or hatchet show up twice.
+        private static ToolsItem ToolChoice(string prefab)
+        {
+            GameObject go = Template(prefab);
+            ToolsItem tool = go.GetComponent<ToolsItem>();
+            if (tool == null) tool = go.GetComponentInChildren<ToolsItem>(true);
+            if (tool == null) throw new Exception(prefab + " has no ToolsItem");
+            try
+            {
+                AlternateTools alt = go.GetComponent<AlternateTools>();
+                if (alt == null) alt = go.GetComponentInChildren<AlternateTools>(true);
+                var list = alt != null ? alt.GetAlternateTools() : null;
+                if (list != null)
+                {
+                    var altList = list.TryCast<Il2CppSystem.Collections.Generic.List<GameObject>>();
+                    int altCount = altList != null ? altList.Count : 0;
+                    for (int i = 0; i < altCount; i++)
+                    {
+                        GameObject a = altList[i];
+                        if (a == null || SpawnRegion.GetPrefabNameFromInstanceName(a.name) != prefab) continue;
+                        ToolsItem real = a.GetComponent<ToolsItem>();
+                        if (real == null) real = a.GetComponentInChildren<ToolsItem>(true);
+                        if (real != null)
+                        {
+                            TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair tool choice " + prefab + " uses the prefab " + a.name);
+                            return real;
+                        }
+                    }
+                }
+                TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair tool choice " + prefab + " has no matching prefab in its alternates, using the copy");
+            }
+            catch (Exception e)
+            {
+                MelonLoader.MelonLogger.Warning("Couldn't get the " + prefab + " prefab for travois repair: " + e.Message);
+            }
+            return tool;
         }
 
         // Hidden copies of the material and tool prefabs, kept as the references the repair panel reads.
@@ -166,6 +201,7 @@ namespace TravoisOverhaul
                 if (tools == null) return;
                 string before = DescribeTools(tools);
                 int removed = 0;
+                int duplicatesRemoved = 0;
                 if (requiresTool)
                 {
                     for (int i = tools.Count - 1; i >= 0; i--)
@@ -177,7 +213,21 @@ namespace TravoisOverhaul
                             removed++;
                         }
                     }
+                    int duplicates = 0;
+                    var seen = new HashSet<IntPtr>();
+                    for (int i = tools.Count - 1; i >= 0; i--)
+                    {
+                        GameObject t = tools[i];
+                        if (t == null || t.Pointer == IntPtr.Zero) continue;
+                        if (!seen.Add(t.Pointer))
+                        {
+                            tools.RemoveAt(i);
+                            duplicates++;
+                        }
+                    }
+                    removed += duplicates;
                     if (removed > 0) RebuildToolsUI(toolsList, tools.Count);
+                    duplicatesRemoved = duplicates;
                 }
                 if (Settings.settings != null && Settings.settings.Debug)
                 {
@@ -185,7 +235,7 @@ namespace TravoisOverhaul
                     Panel_Inventory_Examine panel = FindPanel(toolsList.transform);
                     string mode = panel != null ? (panel.m_IsGenericRepair ? "generic" : "normal") : "unknown";
                     TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair tools list: requires tool " + requiresTool +
-                        ", entries before [" + before + "], removed " + removed + " no-tool entries, entries after [" + DescribeTools(tools) +
+                        ", entries before [" + before + "], removed " + (removed - duplicatesRemoved) + " no-tool entries, removed " + duplicatesRemoved + " duplicates, entries after [" + DescribeTools(tools) +
                         "], tools list active " + toolsList.gameObject.activeInHierarchy +
                         ", selected " + SelectedName(toolsList) + ", repair mode " + mode + ", " + DescribeComponents(gearItem) + ", player tools [" + DescribePlayerTools(ours) + "]");
                 }
@@ -327,6 +377,31 @@ namespace TravoisOverhaul
             catch (Exception e)
             {
                 MelonLoader.MelonLogger.Error("Couldn't log the travois repair click: " + e);
+            }
+        }
+
+        // With no knife or hatchet, vanilla names only the first tool choice ("REQUIRES HUNTING KNIFE").
+        // Say that either one works instead.
+        internal static void FixRequiredToolLabel(Panel_Inventory_Examine panel)
+        {
+            try
+            {
+                if (panel == null || !Allowed) return;
+                GearItem gi = panel.GearItem;
+                if (gi == null || SpawnRegion.GetPrefabNameFromInstanceName(gi.name) != TravoisPrefab) return;
+                if (panel.m_IsGenericRepair || !panel.m_GearItemRepair) return;
+                ToolsList list = panel.m_RepairToolsList;
+                if (list == null || list.GetToolsCount() > 0) return;
+                UILabel label = panel.m_RequiresToolLabel;
+                if (label == null || label.gameObject == null || !label.gameObject.activeInHierarchy) return;
+                string before = label.text;
+                label.text = "REQUIRES KNIFE OR HATCHET";
+                if (Settings.settings.Debug)
+                    TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair label: '" + before + "' -> '" + label.text + "'");
+            }
+            catch (Exception e)
+            {
+                MelonLoader.MelonLogger.Error("Couldn't change the travois required tool message: " + e);
             }
         }
     }
