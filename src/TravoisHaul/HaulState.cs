@@ -73,6 +73,9 @@ namespace TravoisHaul
             {
                 var loaded = JsonSerializer.Deserialize<Dictionary<string, HaulRecord>>(File.ReadAllText(path));
                 if (loaded != null) Records = loaded;
+                // older versions marked a lowered travois as None, which the top anchor didn't count as ready to haul
+                foreach (var r in Records.Values)
+                    if (r.Direction == HaulDirection.None) { r.Direction = HaulDirection.Up; r.Progress = 0f; }
                 TravoisHaulMod.Debug($"Loaded {Records.Count} tied travois for {saveName}");
             }
             catch (System.Exception e)

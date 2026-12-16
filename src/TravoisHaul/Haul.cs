@@ -356,7 +356,8 @@ namespace TravoisHaul
             else
             {
                 // lowered: the rope stays tied until the travois is picked up at the bottom
-                record.Direction = HaulDirection.None;
+                // same state as a travois tied at the bottom for a haul that hasn't started, so the top offers HAUL UP
+                record.Direction = HaulDirection.Up;
                 record.Progress = 0f;
                 record.RopeCondition -= wear;
                 Message("TRAVOIS LOWERED. PICK IT UP AT THE BOTTOM TO UNTIE THE ROPE.");
