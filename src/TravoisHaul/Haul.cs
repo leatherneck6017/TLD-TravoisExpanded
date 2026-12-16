@@ -218,7 +218,12 @@ namespace TravoisHaul
 
         internal static void Update()
         {
-            if (!Running) return;
+            if (!Running)
+            {
+                CancelLegend.Restore();
+                return;
+            }
+            CancelLegend.Update();
             var panel = InterfaceManager.GetPanel<Panel_GenericProgressBar>();
             if (panel == null || !panel.IsEnabled())
             {
@@ -297,6 +302,7 @@ namespace TravoisHaul
             if (pm != null && !rechargeWasDisabled) pm.DisableStaminaRecharge(false);
             if (pm != null)
                 TravoisHaulMod.Debug($"Haul ended: stamina {staminaAtStart:0.0} -> {pm.CurrentStamina:0.0} (drained {drainedTotal:0.0} over {activeElapsed:0.0} s, {(activeElapsed > 0.01f ? drainedTotal / activeElapsed : 0f):0.00}/s)");
+            CancelLegend.Restore();
             activeRecord = null;
             activeGuid = null;
             activeTravois = null;
