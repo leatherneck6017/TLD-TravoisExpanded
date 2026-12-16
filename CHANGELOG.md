@@ -2,6 +2,11 @@
 
 All notable changes to **Travois Haul** will be documented in this file.
 
+## [1.0.7] - 15-Dec-26
+
+### Added
+- A paused haul or lowering can now be canceled. CANCEL shows up next to RESUME. Canceling a haul leaves the travois tied at the bottom, so you can climb down and untie it to get the rope back. Canceling a lowering leaves the travois at the top and gives the rope back. Canceling is instant and costs no stamina or time.
+
 ## [1.0.6] - 15-Dec-26
 
 ### Changed
