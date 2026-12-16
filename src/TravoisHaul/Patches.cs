@@ -150,27 +150,14 @@ namespace TravoisHaul
             }
         }
 
-        // Vanilla hides the stamina bar whenever an overlay like the progress bar is up. Hauling is effort, so show it.
+        // Vanilla hides the stamina ring whenever an overlay like the progress bar is up. While hauling, show it as the
+        // rope grip meter instead.
         [HarmonyPatch(typeof(Panel_HUD), "UpdateStaminaBar")]
-        private static class ShowStaminaWhileHauling
+        private static class ShowGripMeterWhileHauling
         {
             private static void Postfix(Panel_HUD __instance)
             {
-                if (!Haul.Running) return;
-                try
-                {
-                    UIWidget bar = __instance.m_SprintBar;
-                    if (bar != null)
-                    {
-                        bar.gameObject.SetActive(true);
-                        bar.alpha = 1f;
-                    }
-                    __instance.m_SprintFadeTimeTracker = __instance.m_SprintBar_SecondsBeforeFadeOut;
-                }
-                catch (Exception e)
-                {
-                    MelonLogger.Error("Couldn't show the stamina bar: " + e);
-                }
+                GripMeter.AfterStaminaBarUpdate(__instance);
             }
         }
 
