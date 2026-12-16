@@ -380,29 +380,56 @@ namespace TravoisOverhaul
             }
         }
 
+        private static string lastLabelSkip;
+
         // With no knife or hatchet, vanilla names only the first tool choice ("REQUIRES HUNTING KNIFE").
-        // Say that either one works instead.
-        internal static void FixRequiredToolLabel(Panel_Inventory_Examine panel)
+        // Say that either one works instead. Called after UpdateRepairLabels and every frame from the panel's Update.
+        internal static void FixRequiredToolLabel(Panel_Inventory_Examine panel, string from)
         {
             try
             {
-                if (panel == null || !Allowed) return;
+                if (panel == null) return;
                 GearItem gi = panel.GearItem;
                 if (gi == null || SpawnRegion.GetPrefabNameFromInstanceName(gi.name) != TravoisPrefab) return;
-                if (panel.m_IsGenericRepair || !panel.m_GearItemRepair) return;
-                ToolsList list = panel.m_RepairToolsList;
-                if (list == null || list.GetToolsCount() > 0) return;
+                if (!Allowed) { LabelSkip(from, "repair not allowed"); return; }
+                if (panel.m_IsGenericRepair) { LabelSkip(from, "generic repair"); return; }
                 UILabel label = panel.m_RequiresToolLabel;
-                if (label == null || label.gameObject == null || !label.gameObject.activeInHierarchy) return;
-                string before = label.text;
+                if (label == null) { LabelSkip(from, "no label"); return; }
+                string text = label.text;
+                if (text == "REQUIRES KNIFE OR HATCHET") return;
+                // only replace the vanilla "requires <tool>" message, not the missing materials one
+                if (string.IsNullOrEmpty(text) || text.IndexOf("REQUIRES", StringComparison.OrdinalIgnoreCase) < 0
+                    || text.IndexOf("KNIFE", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    LabelSkip(from, "label text '" + text + "', gear repair " + panel.m_GearItemRepair + ", label active " + label.gameObject.activeInHierarchy);
+                    return;
+                }
+                ToolsList list = panel.m_RepairToolsList;
+                int owned = 0;
+                if (list != null && list.m_Tools != null)
+                    for (int i = 0; i < list.m_Tools.Count; i++)
+                    {
+                        GameObject t = list.m_Tools[i];
+                        if (t != null && t.Pointer != IntPtr.Zero) owned++;
+                    }
+                if (owned > 0) { LabelSkip(from, "owned tools " + owned + ", label '" + text + "'"); return; }
                 label.text = "REQUIRES KNIFE OR HATCHET";
-                if (Settings.settings.Debug)
-                    TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair label: '" + before + "' -> '" + label.text + "'");
+                lastLabelSkip = null;
+                TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair label (" + from + "): '" + text + "' -> '" + label.text + "'");
             }
             catch (Exception e)
             {
                 MelonLoader.MelonLogger.Error("Couldn't change the travois required tool message: " + e);
             }
+        }
+
+        private static void LabelSkip(string from, string reason)
+        {
+            if (Settings.settings == null || !Settings.settings.Debug) return;
+            string line = from + ": " + reason;
+            if (line == lastLabelSkip) return;
+            lastLabelSkip = line;
+            TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair label not changed, " + line);
         }
     }
 }

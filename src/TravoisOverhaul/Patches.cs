@@ -286,10 +286,16 @@ namespace TravoisOverhaul
         private static void Prefix(Panel_Inventory_Examine __instance) => TravoisRepair.LogRepairClick(__instance);
     }
 
+    [HarmonyPatch(typeof(Panel_Inventory_Examine), "Update")]
+    internal static class TravoisRepairLabelUpdate
+    {
+        private static void Postfix(Panel_Inventory_Examine __instance) => TravoisRepair.FixRequiredToolLabel(__instance, "Update");
+    }
+
     [HarmonyPatch(typeof(Panel_Inventory_Examine), "UpdateRepairLabels")]
     internal static class TravoisRepairLabels
     {
-        private static void Postfix(Panel_Inventory_Examine __instance) => TravoisRepair.FixRequiredToolLabel(__instance);
+        private static void Postfix(Panel_Inventory_Examine __instance) => TravoisRepair.FixRequiredToolLabel(__instance, "UpdateRepairLabels");
     }
 
     [HarmonyPatch(typeof(Panel_Inventory_Examine), "RefreshRepairPanel")]
