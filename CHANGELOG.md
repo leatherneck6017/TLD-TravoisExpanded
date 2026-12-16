@@ -5,9 +5,9 @@ All notable changes to **Travois Haul** will be documented in this file.
 ## [1.0.7] - 15-Dec-26
 
 ### Added
-- A paused haul can now be given up. While a haul is paused, the rope anchor at the top shows UNTIE next to RESUME. Untying gives up on the haul, leaves the travois at the bottom and gives the rope back.
+- A paused haul can now be given up. While a haul is paused, the rope anchor at the top shows CANCEL next to RESUME. Canceling leaves the travois tied at the bottom, and HAUL UP is offered again. The rope stays on the travois until you untie it at the bottom.
 - While a haul or lowering is in progress, the cancel prompt on the progress bar is centered horizontally so it no longer covers the stamina bar. It goes back to its usual spot afterward.
-- Untying a paused lowering now says LOWERING CANCELED, and untying a paused haul says HAUL CANCELED.
+- Untying a paused lowering now says LOWERING CANCELED.
 
 ## [1.0.6] - 15-Dec-26
 

@@ -135,8 +135,9 @@ namespace TravoisHaul
             ReturnRope(record.RopeCondition);
             TravoisHaulMod.Debug($"Untied {guid}");
             // the travois only moves once a haul or lowering is done, so a paused one is still where it started
-            if (!quiet && record.Paused)
-                Message(record.Direction == HaulDirection.Up ? "HAUL CANCELED." : "LOWERING CANCELED.");
+            // at the bottom the player really is untying the rope, so only a paused lowering reads as canceled
+            if (!quiet && record.Paused && record.Direction == HaulDirection.Down)
+                Message("LOWERING CANCELED.");
             else if (!quiet) Message("HAUL ROPE UNTIED.");
         }
 
@@ -367,6 +368,7 @@ namespace TravoisHaul
             ["TRAVOISHAUL_HAUL"] = "HAUL UP",
             ["TRAVOISHAUL_RESUME_HAUL"] = "RESUME",
             ["TRAVOISHAUL_TAKE"] = "TAKE ROPE",
+            ["TRAVOISHAUL_CANCEL"] = "CANCEL",
         };
 
         internal class Choice
@@ -446,8 +448,8 @@ namespace TravoisHaul
             return null;
         }
 
-        // UNTIE beside RESUME at the top while a haul up is paused. It gives up on the haul and gives the rope back.
-        internal static Choice UntieForRopeTop(RopeClimb climb)
+        // CANCEL beside RESUME at the top while a haul up is paused.
+        internal static Choice CancelForRopeTop(RopeClimb climb)
         {
             if (!TravoisHaulMod.Enabled || Running || climb == null) return null;
             foreach (var kv in HaulState.InScene())
@@ -455,9 +457,20 @@ namespace TravoisHaul
                 HaulRecord record = kv.Value;
                 if (record.Direction != HaulDirection.Up || record.Progress <= 0f || Vector3.Distance(record.Top, climb.Top) > 1.5f) continue;
                 string guid = kv.Key;
-                return new Choice { Key = "TRAVOISHAUL_UNTIE", Icon = BorrowedIcons.RopeName, Run = () => Untie(guid) };
+                return new Choice { Key = "TRAVOISHAUL_CANCEL", Icon = BorrowedIcons.RopeName, Run = () => CancelHaul(guid) };
             }
             return null;
+        }
+
+        // Gives up on a paused haul from the top. The rope stays tied to the travois at the bottom, so the anchor
+        // offers HAUL UP again and the rope comes back only when the travois is untied at the bottom.
+        internal static void CancelHaul(string guid)
+        {
+            HaulRecord record = HaulState.Get(guid);
+            if (record == null || Running || record.Direction != HaulDirection.Up || record.Progress <= 0f) return;
+            record.Progress = 0f;
+            TravoisHaulMod.Debug($"Canceled haul of {guid}, still tied at the bottom");
+            Message("HAUL CANCELED.");
         }
 
         // The haul key: whatever makes sense where the player is standing.

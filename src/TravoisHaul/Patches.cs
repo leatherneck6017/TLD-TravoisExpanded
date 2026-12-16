@@ -67,7 +67,7 @@ namespace TravoisHaul
                     RopeClimb climb = Ropes.ForAnchor(__instance);
                     Haul.Choice haul = Haul.ForRopeTop(climb);
                     if (haul == null) return true;
-                    Haul.Choice untie = Haul.UntieForRopeTop(climb);
+                    Haul.Choice cancel = Haul.CancelForRopeTop(climb);
 
                     var picker = InterfaceManager.GetPanel<Panel_ActionPicker>();
                     if (picker == null) return true;
@@ -81,10 +81,10 @@ namespace TravoisHaul
                     };
                     var items = new Il2CppSystem.Collections.Generic.List<ActionPickerItemData>();
                     items.Add(new ActionPickerItemData(haul.Icon, haul.Key, run));
-                    if (untie != null)
+                    if (cancel != null)
                     {
-                        Action untieRun = untie.Run;
-                        items.Add(new ActionPickerItemData(untie.Icon, untie.Key, untieRun));
+                        Action cancelRun = cancel.Run;
+                        items.Add(new ActionPickerItemData(cancel.Icon, cancel.Key, cancelRun));
                     }
                     items.Add(new ActionPickerItemData(BorrowedIcons.RopeName, "TRAVOISHAUL_TAKE", take));
                     picker.ShowActionPicker(__instance.gameObject, items.Cast<Il2CppSystem.Collections.Generic.IEnumerable<ActionPickerItemData>>());
