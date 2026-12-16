@@ -245,6 +245,9 @@ namespace TravoisHaul
                     source = "HUD climb center icon";
                 }
 
+                string climbChoice = choice;
+                UIAtlas climbChoiceAtlas = choiceAtlas;
+
                 // the atlases the UI already uses first, every loaded atlas only if that finds nothing
                 ScanAtlases(known, popupTake, popupDeploy, report, ref choice, ref choiceAtlas);
                 // a hit that's only named after climbing isn't good enough, keep looking
@@ -252,6 +255,11 @@ namespace TravoisHaul
                 {
                     choice = null;
                     choiceAtlas = null;
+                }
+                if (climbChoice != null)
+                {
+                    choice = climbChoice;
+                    choiceAtlas = climbChoiceAtlas;
                 }
                 string where = "atlases used by the HUD and picker";
                 if (choice == null)
