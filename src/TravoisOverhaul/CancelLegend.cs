@@ -18,6 +18,8 @@ namespace TravoisOverhaul
         private static Vector3 targetWorld;
         private static bool hasTarget;
         private static int barFrame = -1;
+        private static bool tempLogged;
+        private static int tempMisses;
 
         // remembered across hauls
         private static Transform cached;
@@ -39,6 +41,9 @@ namespace TravoisOverhaul
         internal static void BarOpened()
         {
             barFrame = Time.frameCount;
+            tempLogged = false;
+            tempMisses = 0;
+            MelonLogger.Msg("[TravoisOverhaul][temp] BarOpened, running " + Haul.Running);
             Update();
         }
 
@@ -52,8 +57,13 @@ namespace TravoisOverhaul
                 {
                     Transform found = ResolveCached();
                     if (found == null) found = FindCancelPrompt();
-                    if (found == null) return;
+                    if (found == null)
+                    {
+                        if (tempMisses < 3) { tempMisses++; MelonLogger.Msg("[TravoisOverhaul][temp] no cancel prompt found, running " + Haul.Running); }
+                        return;
+                    }
                     moved = found;
+                    MelonLogger.Msg("[TravoisOverhaul][temp] picked '" + Path(found) + "' active " + found.gameObject.activeInHierarchy + ", cached path '" + cachedPath + "'");
                     // if the last haul hasn't put it back yet, it's still centered, so keep the saved original spot
                     if (pendingRestore != null && pendingRestore.Pointer == found.Pointer)
                     {
@@ -76,7 +86,11 @@ namespace TravoisOverhaul
 
                 Transform legend = moved;
                 Transform parent = legend.parent;
-                if (parent == null) return;
+                if (parent == null)
+                {
+                    MelonLogger.Msg("[TravoisOverhaul][temp] prompt has no parent, not moving");
+                    return;
+                }
 
                 Vector3 before = legend.position;
                 if (!hasTarget)
@@ -101,6 +115,11 @@ namespace TravoisOverhaul
 
                 if (hiddenAlphas.Count > 0 && Mathf.Abs(legend.position.x - targetWorld.x) <= 0.0001f)
                     ShowHidden();
+                if (!tempLogged)
+                {
+                    tempLogged = true;
+                    MelonLogger.Msg($"[TravoisOverhaul][temp] moved '{Path(legend)}': world {before} -> {legend.position}, target x {targetWorld.x:0.###}, active {legend.gameObject.activeInHierarchy}, anchors off {anchorModes.Count}, UIAnchors off {disabled.Count}, hidden {hiddenAlphas.Count}, screen {Screen.width}x{Screen.height}");
+                }
 
             }
             catch (Exception e)
@@ -271,6 +290,9 @@ namespace TravoisOverhaul
                 break;
             }
 
+            MelonLogger.Msg("[TravoisOverhaul][temp] cancel candidates " + candidates.Count + ", looking for '" + cancelText + "', picked " + (pick != null ? Path(pick) : "none"));
+            foreach (var c in candidates)
+                MelonLogger.Msg("[TravoisOverhaul][temp]   '" + Path(c.Container) + "' active " + c.Container.gameObject.activeInHierarchy + ", world " + c.Container.position + ", label '" + c.Label.text + "'");
             if (pick != null)
             {
                 cached = pick;
