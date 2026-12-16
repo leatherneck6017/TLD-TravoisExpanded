@@ -1,6 +1,7 @@
 using System;
 using HarmonyLib;
 using Il2Cpp;
+using Il2CppTLD.Gear;
 using Il2CppTLD.BigCarry;
 using MelonLoader;
 
@@ -270,6 +271,13 @@ namespace TravoisOverhaul
     internal static class TravoisRepairCache
     {
         private static void Postfix(GearItem __instance) => TravoisRepair.Apply(__instance);
+    }
+
+    [HarmonyPatch(typeof(ToolsList), nameof(ToolsList.RefreshTools))]
+    internal static class TravoisRepairToolsList
+    {
+        private static void Postfix(ToolsList __instance, IRepairable repairable, GearItem gearItem) =>
+            TravoisRepair.AfterRefreshTools(__instance, repairable, gearItem);
     }
 
     [HarmonyPatch(typeof(Panel_Inventory_Examine), "RefreshRepairPanel")]

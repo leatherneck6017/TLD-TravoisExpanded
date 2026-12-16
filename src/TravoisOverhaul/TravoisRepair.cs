@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Il2Cpp;
+using Il2CppTLD.Gear;
 using UnityEngine;
 
 namespace TravoisOverhaul
@@ -144,6 +145,144 @@ namespace TravoisOverhaul
             catch (Exception e)
             {
                 MelonLoader.MelonLogger.Error("Couldn't log the travois repair panel: " + e);
+            }
+        }
+    
+
+        // ToolsList.RefreshTools also adds the tools of the item's Cleanable, Sharpenable and Harvest
+        // components, and adds an empty "no tool" entry when one of those doesn't require a tool. The travois
+        // seems to have one of them, which let the repair go ahead with no knife or hatchet. For the travois,
+        // drop those empty entries whenever the repair requires a tool, so only owned knives and hatchets count.
+        internal static void AfterRefreshTools(ToolsList toolsList, IRepairable repairable, GearItem gearItem)
+        {
+            try
+            {
+                if (toolsList == null || gearItem == null) return;
+                if (SpawnRegion.GetPrefabNameFromInstanceName(gearItem.name) != TravoisPrefab) return;
+                Apply(gearItem);
+                Repairable ours = gearItem.m_Repairable;
+                bool requiresTool = Allowed && ours != null && ours.m_RequiresToolToRepair;
+                var tools = toolsList.m_Tools;
+                if (tools == null) return;
+                string before = DescribeTools(tools);
+                int removed = 0;
+                if (requiresTool)
+                {
+                    for (int i = tools.Count - 1; i >= 0; i--)
+                    {
+                        GameObject t = tools[i];
+                        if (t == null || t.Pointer == IntPtr.Zero)
+                        {
+                            tools.RemoveAt(i);
+                            removed++;
+                        }
+                    }
+                    if (removed > 0) RebuildToolsUI(toolsList, tools.Count);
+                }
+                if (Settings.settings != null && Settings.settings.Debug)
+                {
+                    Panel_Inventory_Examine panel = toolsList.GetComponentInParent<Panel_Inventory_Examine>(true);
+                    string mode = panel != null ? (panel.m_IsGenericRepair ? "generic" : "normal") : "unknown";
+                    TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair tools list: requires tool " + requiresTool +
+                        ", entries before [" + before + "], removed " + removed + " no-tool entries, entries after [" + DescribeTools(tools) +
+                        "], repair mode " + mode + ", " + DescribeComponents(gearItem) + ", player tools [" + DescribePlayerTools(ours) + "]");
+                }
+            }
+            catch (Exception e)
+            {
+                MelonLoader.MelonLogger.Error("Couldn't fix the travois repair tool list: " + e);
+            }
+        }
+
+        private static void RebuildToolsUI(ToolsList toolsList, int count)
+        {
+            ScrollList scroll = toolsList.m_ToolScrollList;
+            if (scroll != null)
+            {
+                scroll.CreateList(count);
+                var objects = scroll.m_ScrollObjects;
+                var tools = toolsList.m_Tools;
+                if (objects != null)
+                {
+                    for (int i = 0; i < count && i < objects.Count; i++)
+                    {
+                        GameObject obj = objects[i];
+                        GameObject tool = tools[i];
+                        if (obj == null || tool == null) continue;
+                        UITexture tex = obj.GetComponent<UITexture>();
+                        if (tex == null) tex = obj.GetComponentInChildren<UITexture>(true);
+                        GearItem gi = tool.GetComponent<GearItem>();
+                        if (tex != null && gi != null) tex.mainTexture = Utils.GetInventoryIconTexture(gi);
+                    }
+                }
+                if (count > 0 && scroll.m_TargetIndex >= count) scroll.SetTargetIndex(0, false);
+            }
+            bool missing = count == 0;
+            if (toolsList.m_ToolMissing != null) toolsList.m_ToolMissing.SetActive(missing);
+            if (scroll != null) scroll.gameObject.SetActive(!missing);
+            if (toolsList.m_Tool_ConditionSprite != null) toolsList.m_Tool_ConditionSprite.gameObject.SetActive(!missing);
+            if (toolsList.m_Tool_Condition_Label != null && toolsList.m_Tool_Condition_Label.transform.parent != null)
+                toolsList.m_Tool_Condition_Label.transform.parent.gameObject.SetActive(!missing);
+            if (toolsList.m_Button_ToolIncrease != null) toolsList.m_Button_ToolIncrease.SetActive(!missing);
+            if (toolsList.m_Button_ToolDecrease != null) toolsList.m_Button_ToolDecrease.SetActive(!missing);
+            toolsList.RefreshSelectedActionTool();
+        }
+
+        private static string DescribeTools(Il2CppSystem.Collections.Generic.List<GameObject> tools)
+        {
+            string s = "";
+            for (int i = 0; i < tools.Count; i++)
+            {
+                GameObject t = tools[i];
+                s += (i > 0 ? ", " : "") + (t != null && t.Pointer != IntPtr.Zero ? t.name : "null (no tool)");
+            }
+            return s;
+        }
+
+        private static string DescribeComponents(GearItem gi)
+        {
+            string clean = gi.m_Cleanable != null ? "yes, requires tool " + gi.m_Cleanable.m_RequiresToolToClean : "none";
+            string sharp = gi.m_Sharpenable != null ? "yes, requires tool " + gi.m_Sharpenable.m_RequiresToolToSharpen : "none";
+            Sharpenable sharpComp = gi.GetComponent<Sharpenable>();
+            if (gi.m_Sharpenable == null && sharpComp != null) sharp = "yes (component), requires tool " + sharpComp.m_RequiresToolToSharpen;
+            string harvest = "none";
+            if (gi.m_Harvest != null)
+            {
+                harvest = "yes, required tools " + (gi.m_Harvest.m_RequiredTools != null ? gi.m_Harvest.m_RequiredTools.Length : 0);
+            }
+            return "Cleanable " + clean + ", Sharpenable " + sharp + ", Harvest " + harvest;
+        }
+
+        private static string DescribePlayerTools(Repairable r)
+        {
+            try
+            {
+                Inventory inv = GameManager.GetInventoryComponent();
+                if (inv == null || r == null) return "unknown";
+                var filtered = r.GetFilteredRepairToolChoices();
+                if (filtered == null) return "unknown";
+                var found = new Il2CppSystem.Collections.Generic.List<GearItem>();
+                var seen = new HashSet<string>();
+                string s = "";
+                for (int i = 0; i < filtered.Count; i++)
+                {
+                    ToolsItem t = filtered[i];
+                    if (t == null) continue;
+                    string name = SpawnRegion.GetPrefabNameFromInstanceName(t.name);
+                    if (!seen.Add(name)) continue;
+                    inv.GearInInventory(t.gameObject.name, found);
+                    for (int j = 0; j < found.Count; j++)
+                    {
+                        GearItem g = found[j];
+                        if (g == null) continue;
+                        s += (s.Length > 0 ? ", " : "") + g.name + (g.IsWornOut() ? " (worn out)" : "");
+                    }
+                }
+                return s;
+            }
+            catch (Exception e)
+            {
+                return "error " + e.Message;
             }
         }
     }
