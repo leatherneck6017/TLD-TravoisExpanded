@@ -44,11 +44,11 @@ namespace TravoisOverhaul
                 if (!repairable.m_RequiresToolToRepair || repairable.m_RepairToolChoices == null || repairable.m_RepairToolChoices.Length == 0)
                 {
                     configured.Add(repairable.Pointer);
-                    Configure(repairable, gi);
+                    Configure(repairable);
                 }
                 else if (configured.Contains(repairable.Pointer))
                 {
-                    Configure(repairable, gi);
+                    Configure(repairable);
                 }
                 gi.m_Repairable = repairable;
             }
@@ -59,7 +59,7 @@ namespace TravoisOverhaul
             }
         }
 
-        private static void Configure(Repairable repairable, GearItem gi)
+        private static void Configure(Repairable repairable)
         {
             var materials = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<GearItem>(MaterialNames.Length);
             var units = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int>(MaterialNames.Length);
@@ -83,7 +83,6 @@ namespace TravoisOverhaul
             repairable.m_RepairConditionCap = 100f;
             repairable.m_DurationMinutes = Mathf.Clamp(Settings.settings.RepairMinutes, 5, 240);
             if (repairable.m_RepairAudio == null) repairable.m_RepairAudio = "";
-            TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair set up on " + gi.name + ": +" + repairable.m_ConditionIncrease + "%, " + repairable.m_DurationMinutes + " min");
         }
 
         // Use the real tool prefab, not our hidden copy. The game adds each choice's alternate tools and only
@@ -111,12 +110,10 @@ namespace TravoisOverhaul
                         if (real == null) real = a.GetComponentInChildren<ToolsItem>(true);
                         if (real != null)
                         {
-                            TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair tool choice " + prefab + " uses the prefab " + a.name);
                             return real;
                         }
                     }
                 }
-                TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair tool choice " + prefab + " has no matching prefab in its alternates, using the copy");
             }
             catch (Exception e)
             {
@@ -138,52 +135,6 @@ namespace TravoisOverhaul
             return go;
         }
 
-        internal static void LogPanel(Panel_Inventory_Examine panel)
-        {
-            try
-            {
-                if (Settings.settings == null || !Settings.settings.Debug || panel == null) return;
-                GearItem gi = panel.GearItem;
-                if (gi == null || SpawnRegion.GetPrefabNameFromInstanceName(gi.name) != TravoisPrefab) return;
-                Repairable r = gi.m_Repairable;
-                if (r == null)
-                {
-                    TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair panel: no Repairable on " + gi.name);
-                    return;
-                }
-                string choices = "";
-                if (r.m_RepairToolChoices != null)
-                    for (int i = 0; i < r.m_RepairToolChoices.Length; i++)
-                    {
-                        ToolsItem t = r.m_RepairToolChoices[i];
-                        choices += (i > 0 ? ", " : "") + (t != null ? t.name : "null");
-                    }
-                string materials = "";
-                if (r.m_RequiredGear != null)
-                    for (int i = 0; i < r.m_RequiredGear.Length; i++)
-                    {
-                        GearItem m = r.m_RequiredGear[i];
-                        int units = r.m_RequiredGearUnits != null && i < r.m_RequiredGearUnits.Length ? r.m_RequiredGearUnits[i] : -1;
-                        materials += (i > 0 ? ", " : "") + units + "x " + (m != null ? m.name : "null");
-                    }
-                int filtered = -1;
-                string filteredNames = "";
-                var list = r.GetFilteredRepairToolChoices();
-                if (list != null)
-                {
-                    filtered = list.Count;
-                    for (int i = 0; i < list.Count; i++)
-                        filteredNames += (i > 0 ? ", " : "") + (list[i] != null ? list[i].name : "null");
-                }
-                TravoisOverhaulMod.Debug($"[TravoisOverhaul] Travois repair panel: {gi.name}, requires tool {r.m_RequiresToolToRepair}, tool choices [{choices}], filtered tools {filtered} [{filteredNames}], materials [{materials}], +{r.m_ConditionIncrease}%, {r.m_DurationMinutes} min");
-            }
-            catch (Exception e)
-            {
-                MelonLoader.MelonLogger.Error("Couldn't log the travois repair panel: " + e);
-            }
-        }
-    
-
         // ToolsList.RefreshTools also adds the tools of the item's Cleanable, Sharpenable and Harvest
         // components, and adds an empty "no tool" entry when one of those doesn't require a tool. The travois
         // seems to have one of them, which let the repair go ahead with no knife or hatchet. For the travois,
@@ -199,9 +150,7 @@ namespace TravoisOverhaul
                 bool requiresTool = Allowed && ours != null && ours.m_RequiresToolToRepair;
                 var tools = toolsList.m_Tools;
                 if (tools == null) return;
-                string before = DescribeTools(tools);
                 int removed = 0;
-                int duplicatesRemoved = 0;
                 if (requiresTool)
                 {
                     for (int i = tools.Count - 1; i >= 0; i--)
@@ -227,17 +176,6 @@ namespace TravoisOverhaul
                     }
                     removed += duplicates;
                     if (removed > 0) RebuildToolsUI(toolsList, tools.Count);
-                    duplicatesRemoved = duplicates;
-                }
-                if (Settings.settings != null && Settings.settings.Debug)
-                {
-                    // GetComponentInParent throws a verification exception in this interop build, so walk up instead
-                    Panel_Inventory_Examine panel = FindPanel(toolsList.transform);
-                    string mode = panel != null ? (panel.m_IsGenericRepair ? "generic" : "normal") : "unknown";
-                    TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair tools list: requires tool " + requiresTool +
-                        ", entries before [" + before + "], removed " + (removed - duplicatesRemoved) + " no-tool entries, removed " + duplicatesRemoved + " duplicates, entries after [" + DescribeTools(tools) +
-                        "], tools list active " + toolsList.gameObject.activeInHierarchy +
-                        ", selected " + SelectedName(toolsList) + ", repair mode " + mode + ", " + DescribeComponents(gearItem) + ", player tools [" + DescribePlayerTools(ours) + "]");
                 }
             }
             catch (Exception e)
@@ -280,130 +218,24 @@ namespace TravoisOverhaul
             toolsList.RefreshSelectedActionTool();
         }
 
-        private static string DescribeTools(Il2CppSystem.Collections.Generic.List<GameObject> tools)
-        {
-            string s = "";
-            for (int i = 0; i < tools.Count; i++)
-            {
-                GameObject t = tools[i];
-                s += (i > 0 ? ", " : "") + (t != null && t.Pointer != IntPtr.Zero ? t.name : "null (no tool)");
-            }
-            return s;
-        }
-
-        private static string DescribeComponents(GearItem gi)
-        {
-            string clean = gi.m_Cleanable != null ? "yes, requires tool " + gi.m_Cleanable.m_RequiresToolToClean : "none";
-            string sharp = gi.m_Sharpenable != null ? "yes, requires tool " + gi.m_Sharpenable.m_RequiresToolToSharpen : "none";
-            Sharpenable sharpComp = gi.GetComponent<Sharpenable>();
-            if (gi.m_Sharpenable == null && sharpComp != null) sharp = "yes (component), requires tool " + sharpComp.m_RequiresToolToSharpen;
-            string harvest = "none";
-            if (gi.m_Harvest != null)
-            {
-                harvest = "yes, required tools " + (gi.m_Harvest.m_RequiredTools != null ? gi.m_Harvest.m_RequiredTools.Length : 0);
-            }
-            return "Cleanable " + clean + ", Sharpenable " + sharp + ", Harvest " + harvest;
-        }
-
-        private static string DescribePlayerTools(Repairable r)
-        {
-            try
-            {
-                Inventory inv = GameManager.GetInventoryComponent();
-                if (inv == null || r == null) return "unknown";
-                var filtered = r.GetFilteredRepairToolChoices();
-                if (filtered == null) return "unknown";
-                var found = new Il2CppSystem.Collections.Generic.List<GearItem>();
-                var seen = new HashSet<string>();
-                string s = "";
-                for (int i = 0; i < filtered.Count; i++)
-                {
-                    ToolsItem t = filtered[i];
-                    if (t == null) continue;
-                    string name = SpawnRegion.GetPrefabNameFromInstanceName(t.name);
-                    if (!seen.Add(name)) continue;
-                    inv.GearInInventory(t.gameObject.name, found);
-                    for (int j = 0; j < found.Count; j++)
-                    {
-                        GearItem g = found[j];
-                        if (g == null) continue;
-                        s += (s.Length > 0 ? ", " : "") + g.name + (g.IsWornOut() ? " (worn out)" : "");
-                    }
-                }
-                return s;
-            }
-            catch (Exception e)
-            {
-                return "error " + e.Message;
-            }
-        }
-
-        private static Panel_Inventory_Examine FindPanel(Transform t)
-        {
-            for (int i = 0; t != null && i < 12; i++, t = t.parent)
-            {
-                Panel_Inventory_Examine p = t.GetComponent<Panel_Inventory_Examine>();
-                if (p != null) return p;
-            }
-            return null;
-        }
-
-        private static string SelectedName(ToolsList toolsList)
-        {
-            try
-            {
-                GameObject sel = toolsList.GetSelectedTool();
-                if (sel == null || sel.Pointer == IntPtr.Zero) return "none";
-                ToolsItem t = sel.GetComponent<ToolsItem>();
-                return sel.name + (t != null ? " (time x" + t.m_CraftingAndRepairTimeModifier + ")" : "");
-            }
-            catch (Exception e) { return "error " + e.Message; }
-        }
-
-        internal static void LogRepairClick(Panel_Inventory_Examine panel)
-        {
-            try
-            {
-                if (Settings.settings == null || !Settings.settings.Debug || panel == null) return;
-                GearItem gi = panel.GearItem;
-                if (gi == null || SpawnRegion.GetPrefabNameFromInstanceName(gi.name) != TravoisPrefab) return;
-                ToolsList list = panel.m_IsGenericRepair ? panel.m_GenericRepairToolsList : panel.m_RepairToolsList;
-                int count = list != null ? list.GetToolsCount() : -1;
-                string entries = list != null && list.m_Tools != null ? DescribeTools(list.m_Tools) : "";
-                TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois REPAIR pressed: gear repair " + panel.m_GearItemRepair +
-                    ", generic " + panel.m_IsGenericRepair + ", tools " + count + " [" + entries + "], selected " +
-                    (list != null ? SelectedName(list) : "none") + (count > 1 ? ", should open the tool selector" : ", starts with the only tool"));
-            }
-            catch (Exception e)
-            {
-                MelonLoader.MelonLogger.Error("Couldn't log the travois repair click: " + e);
-            }
-        }
-
-        private static string lastLabelSkip;
-
         // With no knife or hatchet, vanilla names only the first tool choice ("REQUIRES HUNTING KNIFE").
         // Say that either one works instead. Called after UpdateRepairLabels and every frame from the panel's Update.
-        internal static void FixRequiredToolLabel(Panel_Inventory_Examine panel, string from)
+        internal static void FixRequiredToolLabel(Panel_Inventory_Examine panel)
         {
             try
             {
                 if (panel == null) return;
                 GearItem gi = panel.GearItem;
                 if (gi == null || SpawnRegion.GetPrefabNameFromInstanceName(gi.name) != TravoisPrefab) return;
-                if (!Allowed) { LabelSkip(from, "repair not allowed"); return; }
-                if (panel.m_IsGenericRepair) { LabelSkip(from, "generic repair"); return; }
+                if (!Allowed) return;
+                if (panel.m_IsGenericRepair) return;
                 UILabel label = panel.m_RequiresToolLabel;
-                if (label == null) { LabelSkip(from, "no label"); return; }
+                if (label == null) return;
                 string text = label.text;
                 if (text == "REQUIRES KNIFE OR HATCHET") return;
                 // only replace the vanilla "requires <tool>" message, not the missing materials one
                 if (string.IsNullOrEmpty(text) || text.IndexOf("REQUIRES", StringComparison.OrdinalIgnoreCase) < 0
-                    || text.IndexOf("KNIFE", StringComparison.OrdinalIgnoreCase) < 0)
-                {
-                    LabelSkip(from, "label text '" + text + "', gear repair " + panel.m_GearItemRepair + ", label active " + label.gameObject.activeInHierarchy);
-                    return;
-                }
+                    || text.IndexOf("KNIFE", StringComparison.OrdinalIgnoreCase) < 0) return;
                 ToolsList list = panel.m_RepairToolsList;
                 int owned = 0;
                 if (list != null && list.m_Tools != null)
@@ -412,24 +244,13 @@ namespace TravoisOverhaul
                         GameObject t = list.m_Tools[i];
                         if (t != null && t.Pointer != IntPtr.Zero) owned++;
                     }
-                if (owned > 0) { LabelSkip(from, "owned tools " + owned + ", label '" + text + "'"); return; }
+                if (owned > 0) return;
                 label.text = "REQUIRES KNIFE OR HATCHET";
-                lastLabelSkip = null;
-                TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair label (" + from + "): '" + text + "' -> '" + label.text + "'");
             }
             catch (Exception e)
             {
                 MelonLoader.MelonLogger.Error("Couldn't change the travois required tool message: " + e);
             }
-        }
-
-        private static void LabelSkip(string from, string reason)
-        {
-            if (Settings.settings == null || !Settings.settings.Debug) return;
-            string line = from + ": " + reason;
-            if (line == lastLabelSkip) return;
-            lastLabelSkip = line;
-            TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair label not changed, " + line);
         }
     }
 }

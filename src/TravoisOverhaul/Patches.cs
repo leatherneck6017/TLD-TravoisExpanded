@@ -280,22 +280,16 @@ namespace TravoisOverhaul
             TravoisRepair.AfterRefreshTools(__instance, repairable, gearItem);
     }
 
-    [HarmonyPatch(typeof(Panel_Inventory_Examine), "OnRepair")]
-    internal static class TravoisRepairClick
-    {
-        private static void Prefix(Panel_Inventory_Examine __instance) => TravoisRepair.LogRepairClick(__instance);
-    }
-
     [HarmonyPatch(typeof(Panel_Inventory_Examine), "Update")]
     internal static class TravoisRepairLabelUpdate
     {
-        private static void Postfix(Panel_Inventory_Examine __instance) => TravoisRepair.FixRequiredToolLabel(__instance, "Update");
+        private static void Postfix(Panel_Inventory_Examine __instance) => TravoisRepair.FixRequiredToolLabel(__instance);
     }
 
     [HarmonyPatch(typeof(Panel_Inventory_Examine), "UpdateRepairLabels")]
     internal static class TravoisRepairLabels
     {
-        private static void Postfix(Panel_Inventory_Examine __instance) => TravoisRepair.FixRequiredToolLabel(__instance, "UpdateRepairLabels");
+        private static void Postfix(Panel_Inventory_Examine __instance) => TravoisRepair.FixRequiredToolLabel(__instance);
     }
 
     [HarmonyPatch(typeof(Panel_Inventory_Examine), "RefreshRepairPanel")]
@@ -305,7 +299,6 @@ namespace TravoisOverhaul
         {
             if (__instance == null) return;
             TravoisRepair.Apply(__instance.GearItem);
-            TravoisRepair.LogPanel(__instance);
         }
     }
 
