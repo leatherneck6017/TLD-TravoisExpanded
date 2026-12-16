@@ -98,6 +98,16 @@ namespace TravoisHaul
             }
         }
 
+        // NGUI anchors and the legend update in LateUpdate, so center the cancel prompt again after that.
+        [HarmonyPatch(typeof(ButtonLegend), "LateUpdate")]
+        private static class LegendLateUpdate
+        {
+            private static void Postfix()
+            {
+                if (Haul.Running) CancelLegend.LateUpdate();
+            }
+        }
+
         // Keep the travois list up to date without searching the scene.
         [HarmonyPatch(typeof(TravoisBigCarryItem), "Start")]
         private static class TravoisStarted
