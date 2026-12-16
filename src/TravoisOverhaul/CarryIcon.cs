@@ -5,7 +5,7 @@ using MelonLoader;
 using System.IO;
 using UnityEngine;
 
-namespace TravoisHaul
+namespace TravoisOverhaul
 {
     // Borrows icons the game draws elsewhere for the travois and rope anchor pickers:
     // the HUD's travois-towing icon for CARRY, and a rope icon found by name in the game's atlases for UNTIE and TAKE ROPE.
@@ -60,7 +60,7 @@ namespace TravoisHaul
         // Never scans. Until the lookup has run, the picker gets the fallback for that one open.
         internal static string RopeName => Rope.Sprite ?? Rope.Fallback;
 
-        private static string ModDir => Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "TravoisHaul");
+        private static string ModDir => Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "TravoisOverhaul");
         private static string CachePath => Path.Combine(ModDir, "rope-icon-cache.txt");
 
         private static bool LooksLikeHand(string name, string popupName, string popupDeployName) =>
@@ -110,7 +110,7 @@ namespace TravoisHaul
                     Use(wantSprite, found, "override file rope-icon.txt");
                     return;
                 }
-                MelonLogger.Msg($"[TravoisHaul] Override '{overrideLine}' wasn't found in any atlas");
+                MelonLogger.Msg($"[TravoisOverhaul] Override '{overrideLine}' wasn't found in any atlas");
             }
 
             // a cached pick from an earlier session, checked in its own atlas only
@@ -125,7 +125,7 @@ namespace TravoisHaul
                     return;
                 }
                 if (File.Exists(CachePath)) File.Delete(CachePath);
-                MelonLogger.Msg($"[TravoisHaul] Cached rope icon '{cached}' is no longer valid, scanning again");
+                MelonLogger.Msg($"[TravoisOverhaul] Cached rope icon '{cached}' is no longer valid, scanning again");
             }
 
             FullScan(known, popupTake, popupDeploy);
@@ -135,7 +135,7 @@ namespace TravoisHaul
         {
             Rope.Sprite = sprite;
             Rope.Atlas = atlas;
-            MelonLogger.Msg($"[TravoisHaul] Chosen rope icon: '{sprite}' from atlas '{(atlas != null ? atlas.name : "none")}' ({source})");
+            MelonLogger.Msg($"[TravoisOverhaul] Chosen rope icon: '{sprite}' from atlas '{(atlas != null ? atlas.name : "none")}' ({source})");
         }
 
         private static string ReadLine(string path)
@@ -273,7 +273,7 @@ namespace TravoisHaul
                     where = "all loaded atlases";
                 }
                 if (choice != null && climbChoice == null) source = "atlas scan of " + where;
-                report.Insert(0, $"Travois Haul sprite candidates, scanned {where}. Names containing 'rope' or 'climb':");
+                report.Insert(0, $"Travois Overhaul sprite candidates, scanned {where}. Names containing 'rope' or 'climb':");
 
 
                 if (choice != null)
@@ -293,7 +293,7 @@ namespace TravoisHaul
                     ? $"Chosen rope icon: '{choice}' from atlas '{(choiceAtlas != null ? choiceAtlas.name : "none")}' ({source})"
                     : "No rope icon found, UNTIE and TAKE ROPE keep ico_dismantle";
                 report.Add(result);
-                report.Add("To pick another sprite, put its name (or atlas:sprite) in Mods/TravoisHaul/rope-icon.txt and restart the game.");
+                report.Add("To pick another sprite, put its name (or atlas:sprite) in Mods/TravoisOverhaul/rope-icon.txt and restart the game.");
             }
             catch (Exception e)
             {
@@ -365,7 +365,7 @@ namespace TravoisHaul
                 b.Sprite = name;
                 b.Atlas = source != null ? source.atlas : null;
                 string color = source != null ? $"({source.color.r:0.00}, {source.color.g:0.00}, {source.color.b:0.00}, {source.color.a:0.00})" : "unknown";
-                TravoisHaulMod.Debug($"Borrowed {b.Label} icon: sprite '{name}', atlas '{(b.Atlas != null ? b.Atlas.name : "none")}', source color {color}");
+                TravoisOverhaulMod.Debug($"Borrowed {b.Label} icon: sprite '{name}', atlas '{(b.Atlas != null ? b.Atlas.name : "none")}', source color {color}");
                 return name;
             }
             catch (Exception e)
@@ -419,7 +419,7 @@ namespace TravoisHaul
                 if (d != null && d.m_SpriteName != null)
                 {
                     if (Carry.Sprite != null && d.m_LocID == "GAMEPLAY_Carry" && d.m_SpriteName == Carry.Sprite) b = Carry;
-                    else if (Rope.Sprite != null && (d.m_LocID == "TRAVOISHAUL_UNTIE" || d.m_LocID == "TRAVOISHAUL_TAKE") && d.m_SpriteName == Rope.Sprite) b = Rope;
+                    else if (Rope.Sprite != null && (d.m_LocID == "TRAVOISOVERHAUL_UNTIE" || d.m_LocID == "TRAVOISOVERHAUL_TAKE") && d.m_SpriteName == Rope.Sprite) b = Rope;
                 }
 
                 if (b == null)
@@ -468,7 +468,7 @@ namespace TravoisHaul
                 if (!b.Logged || path.StartsWith("fallback"))
                 {
                     b.Logged = true;
-                    TravoisHaulMod.Debug($"{b.Label} icon '{b.Sprite}': {path}, color set to ({pickerColor.r:0.00}, {pickerColor.g:0.00}, {pickerColor.b:0.00}), picker atlas '{(pickerAtlas != null ? pickerAtlas.name : "unknown")}', source atlas '{(b.Atlas != null ? b.Atlas.name : "none")}'");
+                    TravoisOverhaulMod.Debug($"{b.Label} icon '{b.Sprite}': {path}, color set to ({pickerColor.r:0.00}, {pickerColor.g:0.00}, {pickerColor.b:0.00}), picker atlas '{(pickerAtlas != null ? pickerAtlas.name : "unknown")}', source atlas '{(b.Atlas != null ? b.Atlas.name : "none")}'");
                 }
             }
         }

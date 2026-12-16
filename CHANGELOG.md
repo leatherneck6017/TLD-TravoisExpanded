@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **Travois Haul** will be documented in this file.
+All notable changes to **Travois Overhaul** will be documented in this file.
 
 ## [1.0.0] - 15-Dec-26
 
@@ -8,4 +8,5 @@ All notable changes to **Travois Haul** will be documented in this file.
 - Hauling and lowering drain stamina and add fatigue like climbing the rope does, and a heavier travois takes more effort. The rope grip meter shows how much stamina you have left while you work.
 - Run out of stamina or cancel and the haul pauses. RESUME picks up where you stopped. If a haul up is paused, CANCEL at the top lowers the travois back down and leaves the rope tied.
 - Tied ropes and paused hauls are saved with your game.
-- Settings are in OPTIONS > MOD SETTINGS > TRAVOIS HAUL. The haul key defaults to N.
+- You can now move while crouched and towing a travois, and picking up the travois no longer makes you stand up. You can turn this off with ALLOW CROUCH TOWING in Mod Settings.
+- Settings are in OPTIONS > MOD SETTINGS > TRAVOIS OVERHAUL. The haul key defaults to N.

@@ -2,7 +2,7 @@ using System;
 using Il2Cpp;
 using UnityEngine;
 
-namespace TravoisHaul
+namespace TravoisOverhaul
 {
     // On a rope, the stamina ring in the lower right turns into the grip meter: the same ring with the hand icon
     // (m_Sprite_ClimbCenter, Sprite_Climb) in the middle. All three center icons stay active as GameObjects; vanilla
@@ -39,7 +39,7 @@ namespace TravoisHaul
                     showing = true;
                     logTimer = 0f;
                     SaveIcons(hud);
-                    TravoisHaulMod.Debug("[TravoisHaul] Grip meter icons before: " + IconStates(hud));
+                    TravoisOverhaulMod.Debug("[TravoisOverhaul] Grip meter icons before: " + IconStates(hud));
                 }
 
                 Apply(hud, bar);
@@ -94,7 +94,7 @@ namespace TravoisHaul
             {
                 logTimer = 2f;
                 PlayerMovement pm = GameManager.GetPlayerMovementComponent();
-                TravoisHaulMod.Debug($"[TravoisHaul] Grip meter '{Path(bar.transform)}' active {bar.gameObject.activeInHierarchy}, alpha {bar.alpha:0.00}, ring fill {(ring != null ? ring.fillAmount : -1f):0.00}, target {fill:0.00}, stamina {(pm != null ? pm.CurrentStamina : -1f):0.0}/{(pm != null ? pm.CurrentMaxStamina : -1f):0.0}; " + IconStates(hud));
+                TravoisOverhaulMod.Debug($"[TravoisOverhaul] Grip meter '{Path(bar.transform)}' active {bar.gameObject.activeInHierarchy}, alpha {bar.alpha:0.00}, ring fill {(ring != null ? ring.fillAmount : -1f):0.00}, target {fill:0.00}, stamina {(pm != null ? pm.CurrentStamina : -1f):0.0}/{(pm != null ? pm.CurrentMaxStamina : -1f):0.0}; " + IconStates(hud));
             }
         }
 
@@ -127,7 +127,7 @@ namespace TravoisHaul
                 if (hud.m_Sprite_SprintCenter != null) hud.m_Sprite_SprintCenter.alpha = savedSprintAlpha;
                 if (hud.m_Sprite_ClimbCenter != null) hud.m_Sprite_ClimbCenter.alpha = savedClimbAlpha;
                 if (hud.m_Sprite_SpearCenter != null) hud.m_Sprite_SpearCenter.alpha = savedSpearAlpha;
-                TravoisHaulMod.Debug("[TravoisHaul] Grip meter handed back to vanilla; " + IconStates(hud));
+                TravoisOverhaulMod.Debug("[TravoisOverhaul] Grip meter handed back to vanilla; " + IconStates(hud));
             }
             catch (Exception e)
             {

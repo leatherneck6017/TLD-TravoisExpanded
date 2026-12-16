@@ -3,9 +3,9 @@ using Il2Cpp;
 using MelonLoader;
 using UnityEngine;
 
-namespace TravoisHaul
+namespace TravoisOverhaul
 {
-    internal class TravoisHaulMod : MelonMod
+    internal class TravoisOverhaulMod : MelonMod
     {
         internal static bool Enabled => Settings.settings != null && Settings.settings.Enabled;
         internal static bool HoldingPausedHaul;

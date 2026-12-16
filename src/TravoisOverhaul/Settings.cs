@@ -3,14 +3,14 @@ using System.IO;
 using ModSettings;
 using UnityEngine;
 
-namespace TravoisHaul
+namespace TravoisOverhaul
 {
     internal class HaulSettings : JsonModSettings
     {
-        // keep the json next to the dll in Mods/TravoisHaul instead of the Mods root
-        public HaulSettings() : base(Path.Combine("TravoisHaul", "TravoisHaul")) { }
+        // keep the json next to the dll in Mods/TravoisOverhaul instead of the Mods root
+        public HaulSettings() : base(Path.Combine("TravoisOverhaul", "TravoisOverhaul")) { }
 
-        [Section("Travois Haul")]
+        [Section("TRAVOIS OVERHAUL")]
         [Name("Enabled")]
         [Description("Lets you tie a spare rope to a dropped travois and haul it up or lower it down a rope climb.")]
         public bool Enabled = true;
@@ -23,6 +23,10 @@ namespace TravoisHaul
         [Description("How close the travois has to be to the end of a rope climb to tie it on or lower it, and how close you have to be to the top to haul.")]
         [Slider(2f, 10f, 17, NumberFormat = "{0:0.#} M")]
         public float Reach = 5f;
+
+        [Name("Allow crouch towing")]
+        [Description("Lets you move while crouched and towing a travois, and picking up the travois no longer makes you stand up. Crouching keeps its normal speed.")]
+        public bool AllowCrouchTowing = true;
 
         [Section("Effort")]
         [Name("Stamina use")]
@@ -67,7 +71,7 @@ namespace TravoisHaul
 
         public static void OnLoad()
         {
-            string dir = Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "TravoisHaul");
+            string dir = Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "TravoisOverhaul");
             Directory.CreateDirectory(dir);
             try
             {
@@ -76,12 +80,12 @@ namespace TravoisHaul
             catch (Exception e)
             {
                 // an unreadable json would leave us with no settings, so start fresh
-                MelonLoader.MelonLogger.Warning("Couldn't read TravoisHaul.json, resetting to defaults: " + e.GetBaseException().Message);
-                if (File.Exists(Path.Combine(dir, "TravoisHaul.json")))
-                    File.Delete(Path.Combine(dir, "TravoisHaul.json"));
+                MelonLoader.MelonLogger.Warning("Couldn't read TravoisOverhaul.json, resetting to defaults: " + e.GetBaseException().Message);
+                if (File.Exists(Path.Combine(dir, "TravoisOverhaul.json")))
+                    File.Delete(Path.Combine(dir, "TravoisOverhaul.json"));
                 settings = new HaulSettings();
             }
-            settings.AddToModSettings("TRAVOIS HAUL");
+            settings.AddToModSettings("TRAVOIS OVERHAUL");
         }
     }
 }

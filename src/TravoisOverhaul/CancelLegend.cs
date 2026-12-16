@@ -4,7 +4,7 @@ using Il2Cpp;
 using MelonLoader;
 using UnityEngine;
 
-namespace TravoisHaul
+namespace TravoisOverhaul
 {
     // The cancel prompt on the progress bar sits in the corner where the stamina ring is, and hauling shows the
     // stamina ring. While our haul or lowering runs, the prompt is centered horizontally, at the same height.
@@ -115,7 +115,7 @@ namespace TravoisHaul
                 if (!logged)
                 {
                     logged = true;
-                    MelonLogger.Msg($"[TravoisHaul] Cancel prompt '{Path(legend)}': world {before} -> {legend.position}, target x {targetWorld.x:0.###}, screen {Screen.width}x{Screen.height}, components: {Components(legend)}");
+                    MelonLogger.Msg($"[TravoisOverhaul] Cancel prompt '{Path(legend)}': world {before} -> {legend.position}, target x {targetWorld.x:0.###}, screen {Screen.width}x{Screen.height}, components: {Components(legend)}");
                 }
             }
             catch (Exception e)
@@ -143,7 +143,7 @@ namespace TravoisHaul
                 if (!loggedLate)
                 {
                     loggedLate = true;
-                    MelonLogger.Msg($"[TravoisHaul] Cancel prompt after layout: world {before} -> {moved.position}");
+                    MelonLogger.Msg($"[TravoisOverhaul] Cancel prompt after layout: world {before} -> {moved.position}");
                 }
             }
             catch (Exception e)
@@ -184,7 +184,7 @@ namespace TravoisHaul
                     moved.localPosition = originalLocal;
                     ShowHidden();
                 }
-                MelonLogger.Msg($"[TravoisHaul] Cancel prompt '{moved.name}' put back at {originalLocal}{(pendingRestore != null ? " (once it's hidden)" : "")}");
+                MelonLogger.Msg($"[TravoisOverhaul] Cancel prompt '{moved.name}' put back at {originalLocal}{(pendingRestore != null ? " (once it's hidden)" : "")}");
             }
             catch (Exception e)
             {
@@ -233,7 +233,7 @@ namespace TravoisHaul
             if (found != null)
             {
                 cached = found;
-                if (!cacheLogged) { cacheLogged = true; MelonLogger.Msg($"[TravoisHaul] Cancel prompt cache re-resolved '{cachedPath}'"); }
+                if (!cacheLogged) { cacheLogged = true; MelonLogger.Msg($"[TravoisOverhaul] Cancel prompt cache re-resolved '{cachedPath}'"); }
             }
             return found;
         }
@@ -298,9 +298,9 @@ namespace TravoisHaul
             if (!candidatesLogged && candidates.Count > 0)
             {
                 candidatesLogged = true;
-                MelonLogger.Msg($"[TravoisHaul] Cancel prompt candidates ({candidates.Count}), looking for '{cancelText}':");
+                MelonLogger.Msg($"[TravoisOverhaul] Cancel prompt candidates ({candidates.Count}), looking for '{cancelText}':");
                 foreach (var c in candidates)
-                    MelonLogger.Msg($"[TravoisHaul]   '{Path(c.Container)}' active {c.Container.gameObject.activeInHierarchy}, world {c.Container.position}, label '{c.Label.text}'{(pick != null && pick.Pointer == c.Container.Pointer ? " <- chosen" : "")}");
+                    MelonLogger.Msg($"[TravoisOverhaul]   '{Path(c.Container)}' active {c.Container.gameObject.activeInHierarchy}, world {c.Container.position}, label '{c.Label.text}'{(pick != null && pick.Pointer == c.Container.Pointer ? " <- chosen" : "")}");
             }
             if (pick != null)
             {
@@ -318,7 +318,7 @@ namespace TravoisHaul
             if (rect == null) return;
             hiddenAlphas.Add((rect, rect.alpha));
             rect.alpha = 0f;
-            MelonLogger.Msg($"[TravoisHaul] Cancel prompt '{legend.name}' hidden until it's centered");
+            MelonLogger.Msg($"[TravoisOverhaul] Cancel prompt '{legend.name}' hidden until it's centered");
         }
 
         private static void ShowHidden()

@@ -4,7 +4,7 @@ using Il2Cpp;
 using Il2CppTLD.BigCarry;
 using MelonLoader;
 
-namespace TravoisHaul
+namespace TravoisOverhaul
 {
     internal static class Patches
     {
@@ -61,7 +61,7 @@ namespace TravoisHaul
 
             private static bool Prefix(RopeAnchorPoint __instance)
             {
-                if (passThrough || !TravoisHaulMod.Enabled || !__instance.m_RopeDeployed || __instance.m_Rope == null) return true;
+                if (passThrough || !TravoisOverhaulMod.Enabled || !__instance.m_RopeDeployed || __instance.m_Rope == null) return true;
                 try
                 {
                     RopeClimb climb = Ropes.ForAnchor(__instance);
@@ -86,7 +86,7 @@ namespace TravoisHaul
                         Action cancelRun = cancel.Run;
                         items.Add(new ActionPickerItemData(cancel.Icon, cancel.Key, cancelRun));
                     }
-                    items.Add(new ActionPickerItemData(BorrowedIcons.RopeName, "TRAVOISHAUL_TAKE", take));
+                    items.Add(new ActionPickerItemData(BorrowedIcons.RopeName, "TRAVOISOVERHAUL_TAKE", take));
                     picker.ShowActionPicker(__instance.gameObject, items.Cast<Il2CppSystem.Collections.Generic.IEnumerable<ActionPickerItemData>>());
                     return false;
                 }
@@ -145,7 +145,7 @@ namespace TravoisHaul
         {
             private static void Postfix(string key, ref string __result)
             {
-                if (key != null && key.StartsWith("TRAVOISHAUL_") && Haul.Text.TryGetValue(key, out string text))
+                if (key != null && key.StartsWith("TRAVOISOVERHAUL_") && Haul.Text.TryGetValue(key, out string text))
                     __result = text;
             }
         }
@@ -191,7 +191,7 @@ namespace TravoisHaul
         {
             private static void Prefix(PlayerMovement __instance, out float __state)
             {
-                __state = TravoisHaulMod.HoldingPausedHaul ? __instance.CurrentStamina : -1f;
+                __state = TravoisOverhaulMod.HoldingPausedHaul ? __instance.CurrentStamina : -1f;
             }
 
             private static void Postfix(PlayerMovement __instance, float __state)
@@ -223,6 +223,34 @@ namespace TravoisHaul
                 try { HaulState.Load(name); }
                 catch (Exception e) { MelonLogger.Error("Couldn't load the haul data: " + e); }
             }
+        }
+    
+        // Crouch towing: let the travois movement treat a crouched player as standing, only while it checks.
+        [HarmonyPatch(typeof(TravoisMovement), nameof(TravoisMovement.ModifyMove))]
+        private static class CrouchTowMovement
+        {
+            private static void Prefix() => CrouchTowing.ModifyMovePrefix();
+            private static void Finalizer() => CrouchTowing.ModifyMoveFinalizer();
+        }
+
+        [HarmonyPatch(typeof(PlayerManager), nameof(PlayerManager.PlayerIsCrouched))]
+        private static class CrouchCheck
+        {
+            private static void Postfix(ref bool __result) => CrouchTowing.PlayerIsCrouchedPostfix(ref __result);
+        }
+
+        // Don't stand the player up when they start towing a travois while crouched.
+        [HarmonyPatch(typeof(BigCarrySystem), nameof(BigCarrySystem.Carry))]
+        private static class CrouchTowPickup
+        {
+            private static void Prefix(BigCarryItem carryItem) => CrouchTowing.CarryPrefix(carryItem);
+            private static void Finalizer() => CrouchTowing.CarryFinalizer();
+        }
+
+        [HarmonyPatch(typeof(vp_FPSPlayer), nameof(vp_FPSPlayer.EnableCrouchImmediate))]
+        private static class SkipStandUp
+        {
+            private static bool Prefix(bool enabled, ref bool __result) => CrouchTowing.EnableCrouchImmediatePrefix(enabled, ref __result);
         }
     }
 }

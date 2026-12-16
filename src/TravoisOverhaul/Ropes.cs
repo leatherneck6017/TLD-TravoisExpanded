@@ -4,7 +4,7 @@ using Il2Cpp;
 using Il2CppTLD.BigCarry;
 using UnityEngine;
 
-namespace TravoisHaul
+namespace TravoisOverhaul
 {
     // A deployed rope climb, reduced to what hauling needs.
     internal class RopeClimb
@@ -54,7 +54,7 @@ namespace TravoisHaul
             {
                 cached = Build(UnityEngine.Object.FindObjectsOfType<Rope>());
                 cachedScene = scene;
-                TravoisHaulMod.Debug($"Cached {cached.Count} deployed rope(s) in {scene}");
+                TravoisOverhaulMod.Debug($"Cached {cached.Count} deployed rope(s) in {scene}");
             }
             else
             {
@@ -162,7 +162,7 @@ namespace TravoisHaul
                 : "rope bottom";
             Vector3 along = climb.AwayFromEdge; // bottom to top, toward the ledge
             Vector3 anchorPos = climb.Anchor != null ? climb.Anchor.transform.position : Vector3.zero;
-            TravoisHaulMod.Debug($"Looking for a spot at the {end}: starting from {origin} ({source})");
+            TravoisOverhaulMod.Debug($"Looking for a spot at the {end}: starting from {origin} ({source})");
 
             var candidates = new List<Candidate>();
             float[] radii = { 2.25f, 3f, 3.75f, 1.75f, 4.5f };
@@ -235,14 +235,14 @@ namespace TravoisHaul
 
                 pos = finalPos;
                 rot = finalRot;
-                TravoisHaulMod.Debug($"Chose {finalPos} at the {end} ({label}, score {c.Score:0.00}), source: {source}, surface: {hit.collider.name}");
+                TravoisOverhaulMod.Debug($"Chose {finalPos} at the {end} ({label}, score {c.Score:0.00}), source: {source}, surface: {hit.collider.name}");
                 return true;
             }
-            TravoisHaulMod.Debug($"No valid spot at the {end} after {candidates.Count} candidates");
+            TravoisOverhaulMod.Debug($"No valid spot at the {end} after {candidates.Count} candidates");
             return false;
         }
 
-        private static void Reject(string label, string reason) => TravoisHaulMod.Debug($"  rejected {label}: {reason}");
+        private static void Reject(string label, string reason) => TravoisOverhaulMod.Debug($"  rejected {label}: {reason}");
 
         // The first surface under the point that isn't the player or the travois. The anchor's rock rejects the whole candidate.
         private static bool Surface(Vector3 point, float fromY, float range, Transform player, Transform travois, RopeAnchorPoint anchor, out RaycastHit hit, out string why)

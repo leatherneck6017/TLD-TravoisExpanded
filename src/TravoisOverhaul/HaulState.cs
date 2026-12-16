@@ -5,7 +5,7 @@ using Il2Cpp;
 using MelonLoader;
 using UnityEngine;
 
-namespace TravoisHaul
+namespace TravoisOverhaul
 {
     internal enum HaulDirection
     {
@@ -38,7 +38,7 @@ namespace TravoisHaul
     {
         internal static Dictionary<string, HaulRecord> Records = new Dictionary<string, HaulRecord>();
 
-        private static string SaveDir => Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "TravoisHaul", "saves");
+        private static string SaveDir => Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "TravoisOverhaul", "saves");
 
         internal static HaulRecord Get(string guid)
         {
@@ -60,7 +60,7 @@ namespace TravoisHaul
                 return;
             }
             File.WriteAllText(path, JsonSerializer.Serialize(Records, new JsonSerializerOptions { WriteIndented = true }));
-            TravoisHaulMod.Debug($"Saved {Records.Count} tied travois for {saveName}");
+            TravoisOverhaulMod.Debug($"Saved {Records.Count} tied travois for {saveName}");
         }
 
         internal static void Load(string saveName)
@@ -76,7 +76,7 @@ namespace TravoisHaul
                 // older versions marked a lowered travois as None, which the top anchor didn't count as ready to haul
                 foreach (var r in Records.Values)
                     if (r.Direction == HaulDirection.None) { r.Direction = HaulDirection.Up; r.Progress = 0f; }
-                TravoisHaulMod.Debug($"Loaded {Records.Count} tied travois for {saveName}");
+                TravoisOverhaulMod.Debug($"Loaded {Records.Count} tied travois for {saveName}");
             }
             catch (System.Exception e)
             {
