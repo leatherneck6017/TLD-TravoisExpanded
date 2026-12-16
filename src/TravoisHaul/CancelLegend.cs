@@ -6,8 +6,9 @@ using UnityEngine;
 
 namespace TravoisHaul
 {
-    // The cancel prompt on the progress bar sits in the corner where the stamina bar is, and hauling shows the
-    // stamina bar. While our haul or lowering runs, the prompt is centered horizontally, at the same height.
+    // The cancel prompt on the progress bar sits in the corner where the stamina ring is, and hauling shows the
+    // stamina ring. While our haul or lowering runs, the prompt is centered horizontally, at the same height.
+    // The visible prompt is found by its "Cancel" label, because the progress bar's own legend is the hidden console one.
     internal static class CancelLegend
     {
         // extra horizontal shift from the screen center, in NGUI units (the UI is 1080 units tall on every screen)
@@ -19,6 +20,8 @@ namespace TravoisHaul
         private static bool hasTarget;
         private static bool logged;
         private static bool loggedLate;
+        private static bool candidatesLogged;
+        private static float searchTimer;
         private static readonly List<(Behaviour Component, bool Enabled)> disabled = new List<(Behaviour, bool)>();
         private static readonly List<(UIRect Rect, UIRect.AnchorUpdate Mode)> anchorModes = new List<(UIRect, UIRect.AnchorUpdate)>();
 
@@ -27,19 +30,23 @@ namespace TravoisHaul
         {
             try
             {
-                Transform legend = LegendTransform();
-                if (legend == null) return;
-                if (moved == null || moved.Pointer != legend.Pointer)
+                if (moved == null)
                 {
-                    Restore();
-                    moved = legend;
-                    originalLocal = legend.localPosition;
+                    // the prompt can appear a frame or two after the bar opens
+                    searchTimer -= Time.unscaledDeltaTime;
+                    if (searchTimer > 0f) return;
+                    searchTimer = 0.25f;
+                    Transform found = FindCancelPrompt();
+                    if (found == null) return;
+                    moved = found;
+                    originalLocal = found.localPosition;
                     logged = false;
                     loggedLate = false;
                     hasTarget = false;
-                    FreeFromAnchors(legend);
+                    FreeFromAnchors(found);
                 }
 
+                Transform legend = moved;
                 Transform parent = legend.parent;
                 if (parent == null) return;
 
@@ -100,6 +107,8 @@ namespace TravoisHaul
 
         internal static void Restore()
         {
+            candidatesLogged = false;
+            searchTimer = 0f;
             if (moved == null) return;
             try
             {
@@ -118,6 +127,78 @@ namespace TravoisHaul
             disabled.Clear();
             moved = null;
             hasTarget = false;
+        }
+
+        // Finds active labels reading "Cancel" under the progress bar and the HUD, logs them all once, and returns
+        // the container of the visible one.
+        private static Transform FindCancelPrompt()
+        {
+            string cancelText = Localization.Get("GAMEPLAY_Cancel");
+            var labels = new List<UILabel>();
+            var panel = InterfaceManager.GetPanel<Panel_GenericProgressBar>();
+            if (panel != null && panel.IsEnabled()) CollectLabels(panel.transform, cancelText, labels);
+            if (InterfaceManager.TryGetPanel<Panel_HUD>(out Panel_HUD hud) && hud != null) CollectLabels(hud.transform, cancelText, labels);
+
+            var candidates = new List<(UILabel Label, Transform Container)>();
+            foreach (UILabel label in labels)
+            {
+                Transform container = PromptContainer(label.transform);
+                bool dup = false;
+                foreach (var c in candidates)
+                    if (c.Container.Pointer == container.Pointer) dup = true;
+                if (!dup) candidates.Add((label, container));
+            }
+
+            Transform pick = null;
+            foreach (var c in candidates)
+            {
+                if (!c.Container.gameObject.activeInHierarchy) continue;
+                // the progress bar's own legend is the console one, which isn't shown on mouse and keyboard
+                if (Path(c.Container).Contains("Console_Button_Legend")) continue;
+                pick = c.Container;
+                break;
+            }
+
+            if (!candidatesLogged && candidates.Count > 0)
+            {
+                candidatesLogged = true;
+                MelonLogger.Msg($"[TravoisHaul] Cancel prompt candidates ({candidates.Count}), looking for '{cancelText}':");
+                foreach (var c in candidates)
+                    MelonLogger.Msg($"[TravoisHaul]   '{Path(c.Container)}' active {c.Container.gameObject.activeInHierarchy}, world {c.Container.position}, label '{c.Label.text}'{(pick != null && pick.Pointer == c.Container.Pointer ? " <- chosen" : "")}");
+            }
+            return pick;
+        }
+
+        private static void CollectLabels(Transform root, string cancelText, List<UILabel> into)
+        {
+            var labels = root.GetComponentsInChildren<UILabel>(true);
+            if (labels == null) return;
+            for (int i = 0; i < labels.Length; i++)
+            {
+                UILabel label = labels[i];
+                if (label == null || string.IsNullOrEmpty(label.text)) continue;
+                string text = label.text.Trim();
+                if (text.Equals("Cancel", StringComparison.OrdinalIgnoreCase)
+                    || (!string.IsNullOrEmpty(cancelText) && text.Equals(cancelText.Trim(), StringComparison.OrdinalIgnoreCase)))
+                    into.Add(label);
+            }
+        }
+
+        // The topmost parent that belongs to the prompt: a legend, prompt or cancel object, but never a panel or the HUD root.
+        private static Transform PromptContainer(Transform label)
+        {
+            Transform best = label;
+            for (Transform t = label; t != null; t = t.parent)
+            {
+                string n = t.name;
+                if (t.GetComponent<UIRoot>() != null || n.StartsWith("Panel_") || n.StartsWith("Camera") || n == "Anchor" && t.parent != null && t.parent.name.StartsWith("Camera"))
+                    break;
+                if (n.IndexOf("Legend", StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Prompt", StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Cancel", StringComparison.OrdinalIgnoreCase) >= 0)
+                    best = t;
+            }
+            return best;
         }
 
         // Anchors and UIAnchor would pull the prompt back to its corner, so switch them off until the haul ends.
@@ -175,17 +256,6 @@ namespace TravoisHaul
                 if (t.GetComponent<UIRoot>() != null) break;
             }
             return names.Count > 0 ? string.Join(", ", names) : "no anchors or tables";
-        }
-
-        private static Transform LegendTransform()
-        {
-            var panel = InterfaceManager.GetPanel<Panel_GenericProgressBar>();
-            if (panel == null || !panel.IsEnabled()) return null;
-            ButtonLegendContainer container = panel.m_ButtonLegendContainer;
-            if (container == null) return null;
-            if (container.m_ButtonLegend != null) return container.m_ButtonLegend.transform;
-            if (container.m_ButtonLegendParent != null) return container.m_ButtonLegendParent.transform;
-            return null;
         }
     }
 }
