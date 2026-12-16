@@ -351,7 +351,7 @@ namespace TravoisOverhaul
                 // hauled up: untie and coil the rope back up
                 HaulState.Records.Remove(guid);
                 ReturnRope(record.RopeCondition - wear);
-                Message("TRAVOIS OVERHAULED UP. THE ROPE IS BACK IN YOUR PACK.");
+                Message("TRAVOIS HAULED UP. THE ROPE IS BACK IN YOUR PACK.");
             }
             else
             {

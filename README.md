@@ -40,6 +40,7 @@ Open OPTIONS > MOD SETTINGS > TRAVOIS OVERHAUL. Settings are saved in `Mods/Trav
 
 - ENABLED (default on): turns the mod on or off without uninstalling it.
 - HAUL KEY (default N): starts or resumes the haul at the top of a rope, and ties or lowers a travois you're standing next to. The travois menu and the rope anchor offer the same actions.
+- ALLOW CROUCH TOWING (default on): lets you move while crouched and towing a travois, and picking it up no longer makes you stand up.
 - ROPE REACH (default 5 M): how close the travois has to be to the end of the rope, and how close you have to be to the top to haul.
 - STAMINA USE (default 100%): scales how much stamina hauling takes. At 100%, hauling takes half of climbing's stamina plus the travois weight as a share of your carry capacity, so a travois as heavy as you can carry costs one and a half times climbing.
 - LOWERING EFFORT (default 60%): how much lowering costs compared to hauling up.
