@@ -17,7 +17,7 @@ namespace TravoisHaul
 
         [Name("Haul key")]
         [Description("Starts or resumes hauling or lowering when you're at the top of a rope climb, and ties the haul rope when you're next to a dropped travois at the bottom. The travois menu and the rope anchor offer the same actions.")]
-        public KeyCode HaulKey = KeyCode.H;
+        public KeyCode HaulKey = KeyCode.N;
 
         [Name("Rope reach")]
         [Description("How close the travois has to be to the end of a rope climb to tie it on or lower it, and how close you have to be to the top to haul.")]
@@ -82,6 +82,30 @@ namespace TravoisHaul
                 settings = new HaulSettings();
             }
             settings.AddToModSettings("TRAVOIS HAUL");
+            MigrateHaulKey(dir);
+            settings.Save();
+        }
+
+        // The haul key used to default to H, which the game uses to put items away. Saved settings keep the old H,
+        // so switch it to N once. The marker file makes sure this only happens one time, so anyone who picks H
+        // again afterwards keeps it.
+        private static void MigrateHaulKey(string dir)
+        {
+            string marker = Path.Combine(dir, "haul-key-migrated.txt");
+            if (File.Exists(marker)) return;
+            try
+            {
+                if (settings.HaulKey == KeyCode.H)
+                {
+                    settings.HaulKey = KeyCode.N;
+                    MelonLoader.MelonLogger.Msg("Haul key changed from H to N, because the game uses H to put items away. You can pick another key in Mod Settings.");
+                }
+                File.WriteAllText(marker, "The haul key default moved from H to N.\n");
+            }
+            catch (Exception e)
+            {
+                MelonLoader.MelonLogger.Warning("Couldn't update the haul key: " + e.Message);
+            }
         }
     }
 }
