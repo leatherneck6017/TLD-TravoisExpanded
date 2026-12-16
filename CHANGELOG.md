@@ -4,15 +4,12 @@ All notable changes to **Travois Haul** will be documented in this file.
 
 ## [1.0.7] - 15-Dec-26
 
-### Changed
-- Fixed the hitch the first time the travois menu opened. The rope icon is now looked up while the scene loads, and the result is saved in `Mods/TravoisHaul/rope-icon-cache.txt` so later sessions don't have to scan the atlases again.
-
-### Added
-- A paused haul can now be given up. While a haul is paused, the rope anchor at the top shows CANCEL next to RESUME. Canceling lowers the travois back down over the part already hauled, using the lowering effort and time, and if that's interrupted it still finishes the cancel. The travois ends up tied at the bottom, and HAUL UP is offered again. The rope stays on the travois until you untie it at the bottom.
-- While a haul or lowering is in progress, the cancel prompt on the progress bar is centered horizontally so it no longer covers the stamina bar. It goes back to its usual spot afterward. Earlier versions moved the progress bar's console legend instead of the visible Cancel box, or moved it by the wrong amount. The mod now finds the visible Cancel box by its label. It also remembers the box after finding it the first time, so it's already centered when a haul or lowering starts or resumes instead of jumping over from the corner.
-- While a haul, lowering or canceling a haul is in progress, the rope grip meter (the ring with the hand icon in the lower right) now shows how much stamina you have left, instead of the mod forcing the stamina ring to stay visible. The hand icon in the middle of the ring now shows too.
+- While a haul is paused, the rope anchor at the top now shows CANCEL next to RESUME. CANCEL lowers the travois back down, and the rope stays tied at the bottom.
+- After you lower a travois, the rope anchor at the top offers HAUL UP, so you can haul it back up without tying the rope again.
+- While you haul or lower, the rope grip meter shows how much stamina you have left.
+- The CANCEL prompt is now centered while you haul or lower, so it doesn't cover the grip meter.
+- The travois menu no longer hitches the first time you open it.
 - Untying a paused lowering now says LOWERING CANCELED.
-- After a travois was lowered to the bottom, the anchor at the top didn't offer HAUL UP. It now offers HAUL UP and TAKE ROPE right away, and hauling works without tying the rope again. This also applies to travois that were already lowered in an existing save.
 
 ## [1.0.6] - 15-Dec-26
 
