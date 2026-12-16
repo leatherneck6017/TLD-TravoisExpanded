@@ -239,18 +239,32 @@ namespace TravoisOverhaul
             private static void Postfix(ref bool __result) => CrouchTowing.PlayerIsCrouchedPostfix(ref __result);
         }
 
-        // Don't stand the player up when they start towing a travois while crouched.
+        // Picking up while crouched: vanilla stands the player up for the pickup lerp, and the crouch comes back
+        // once the travois is carried.
         [HarmonyPatch(typeof(BigCarrySystem), nameof(BigCarrySystem.Carry))]
         private static class CrouchTowPickup
         {
             private static void Prefix(BigCarryItem carryItem) => CrouchTowing.CarryPrefix(carryItem);
-            private static void Finalizer() => CrouchTowing.CarryFinalizer();
+            private static void Postfix() => CrouchTowing.CarryPostfix();
         }
 
-        [HarmonyPatch(typeof(vp_FPSPlayer), nameof(vp_FPSPlayer.EnableCrouchImmediate))]
-        private static class SkipStandUp
+        [HarmonyPatch(typeof(TravoisBigCarryItem), nameof(TravoisBigCarryItem.OnCarried))]
+        private static class RecrouchAfterPickup
         {
-            private static bool Prefix(bool enabled, ref bool __result) => CrouchTowing.EnableCrouchImmediatePrefix(enabled, ref __result);
+            private static void Postfix(TravoisBigCarryItem __instance, bool restoringCarry) => CrouchTowing.OnCarriedPostfix(__instance, restoringCarry);
         }
+
+        [HarmonyPatch(typeof(TravoisBigCarryItem), nameof(TravoisBigCarryItem.OnDropped))]
+        private static class ClearPendingRecrouch
+        {
+            private static void Postfix() => CrouchTowing.CancelPending();
+        }
+
+        [HarmonyPatch(typeof(TravoisBigCarryItem), nameof(TravoisBigCarryItem.GetMovementSpeedModifier))]
+        private static class CrouchTowSpeed
+        {
+            private static void Postfix(ref float __result) => CrouchTowing.SpeedModifierPostfix(ref __result);
+        }
+
     }
 }

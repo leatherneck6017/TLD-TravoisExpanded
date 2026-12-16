@@ -33,6 +33,7 @@ namespace TravoisOverhaul
         {
             if (Haul.Running || CancelLegend.HasPendingRestore) CancelLegend.LateUpdate();
             GripMeter.LateUpdate();
+            CrouchTowing.LateUpdate();
         }
 
         public override void OnUpdate()

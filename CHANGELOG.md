@@ -8,5 +8,6 @@ All notable changes to **Travois Overhaul** will be documented in this file.
 - Hauling and lowering drain stamina and add fatigue like climbing the rope does, and a heavier travois takes more effort. The rope grip meter shows how much stamina you have left while you work.
 - Run out of stamina or cancel and the haul pauses. RESUME picks up where you stopped. If a haul up is paused, CANCEL at the top lowers the travois back down and leaves the rope tied.
 - Tied ropes and paused hauls are saved with your game.
-- You can now move while crouched and towing a travois, and picking up the travois no longer makes you stand up. You can turn this off with ALLOW CROUCH TOWING in Mod Settings.
+- You can now move while crouched and towing a travois. If you're crouched when you pick it up, you stand up for the pickup animation, then crouch again once you're towing. You can turn this off with ALLOW CROUCH TOWING in Mod Settings.
+- Crouched towing moves at the CROUCH TOW SPEED percent of your normal crouch walking speed. It defaults to 50%, and you can set it from 25% to 100%.
 - Settings are in OPTIONS > MOD SETTINGS > TRAVOIS OVERHAUL. The haul key defaults to N.

@@ -25,8 +25,13 @@ namespace TravoisOverhaul
         public float Reach = 5f;
 
         [Name("Allow crouch towing")]
-        [Description("Lets you move while crouched and towing a travois, and picking up the travois no longer makes you stand up. Crouching keeps its normal speed.")]
+        [Description("Lets you move while crouched and towing a travois. If you're crouched when you pick it up, you stand up for the pickup animation and crouch again once you're towing.")]
         public bool AllowCrouchTowing = true;
+
+        [Name("Crouch tow speed")]
+        [Description("How fast you move while crouched and towing a travois, as a percent of your normal crouch walking speed. Only used when ALLOW CROUCH TOWING is on.")]
+        [Slider(25f, 100f, 16, NumberFormat = "{0,3:D}%")]
+        public int CrouchTowSpeed = 50;
 
         [Section("Effort")]
         [Name("Stamina use")]
