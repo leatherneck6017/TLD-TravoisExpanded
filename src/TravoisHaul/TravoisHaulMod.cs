@@ -28,6 +28,12 @@ namespace TravoisHaul
             catch (Exception e) { MelonLogger.Error("Couldn't list the travois in this scene: " + e); }
         }
 
+        // after every LateUpdate in the frame, before drawing, so the cancel prompt is centered before it's first shown
+        public override void OnLateUpdate()
+        {
+            if (Haul.Running || CancelLegend.HasPendingRestore) CancelLegend.LateUpdate();
+        }
+
         public override void OnUpdate()
         {
             if (Settings.settings == null || GameManager.GetPlayerManagerComponent() == null) return;

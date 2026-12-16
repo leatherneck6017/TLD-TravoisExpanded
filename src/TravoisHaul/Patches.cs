@@ -104,7 +104,7 @@ namespace TravoisHaul
         {
             private static void Postfix()
             {
-                if (Haul.Running) CancelLegend.LateUpdate();
+                if (Haul.Running || CancelLegend.HasPendingRestore) CancelLegend.LateUpdate();
             }
         }
 

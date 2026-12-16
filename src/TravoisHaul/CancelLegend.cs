@@ -9,37 +9,74 @@ namespace TravoisHaul
     // The cancel prompt on the progress bar sits in the corner where the stamina ring is, and hauling shows the
     // stamina ring. While our haul or lowering runs, the prompt is centered horizontally, at the same height.
     // The visible prompt is found by its "Cancel" label, because the progress bar's own legend is the hidden console one.
+    // After the first find the container is cached, so it's moved in the same frame the bar opens or resumes.
     internal static class CancelLegend
     {
         // extra horizontal shift from the screen center, in NGUI units (the UI is 1080 units tall on every screen)
         private const float CenterOffsetX = 0f;
 
+        // the prompt being moved during the current haul
         private static Transform moved;
         private static Vector3 originalLocal;
         private static Vector3 targetWorld;
         private static bool hasTarget;
         private static bool logged;
         private static bool loggedLate;
-        private static bool candidatesLogged;
-        private static float searchTimer;
+        private static int barFrame = -1;
+
+        // remembered across hauls
+        private static Transform cached;
+        private static string cachedPath;
+        private static bool candidatesLogged; // first find per session only
+        private static bool cacheLogged;
+
+        // alpha hidden as a fallback, put back with the rest
+        private static readonly List<(UIRect Rect, float Alpha)> hiddenAlphas = new List<(UIRect, float)>();
         private static readonly List<(Behaviour Component, bool Enabled)> disabled = new List<(Behaviour, bool)>();
         private static readonly List<(UIRect Rect, UIRect.AnchorUpdate Mode)> anchorModes = new List<(UIRect, UIRect.AnchorUpdate)>();
+        // if the prompt was still on screen when the haul ended, its position goes back once it's hidden
+        private static Transform pendingRestore;
+        private static Vector3 pendingLocal;
+        private static readonly List<(UIRect Rect, UIRect.AnchorUpdate Mode)> pendingAnchors = new List<(UIRect, UIRect.AnchorUpdate)>();
+        private static readonly List<(Behaviour Component, bool Enabled)> pendingDisabled = new List<(Behaviour, bool)>();
 
-        // Called every frame while the haul runs, and again after the legend's own LateUpdate.
+        // Called right after our progress bar is launched, before the frame is drawn.
+        internal static bool HasPendingRestore => !ReferenceEquals(pendingRestore, null);
+
+        internal static void BarOpened()
+        {
+            barFrame = Time.frameCount;
+            Update();
+        }
+
+        // Called every frame while the haul runs, and again after layout.
         internal static void Update()
         {
             try
             {
+                FinishPendingRestore();
                 if (moved == null)
                 {
-                    // the prompt can appear a frame or two after the bar opens
-                    searchTimer -= Time.unscaledDeltaTime;
-                    if (searchTimer > 0f) return;
-                    searchTimer = 0.25f;
-                    Transform found = FindCancelPrompt();
+                    Transform found = ResolveCached();
+                    if (found == null) found = FindCancelPrompt();
                     if (found == null) return;
                     moved = found;
-                    originalLocal = found.localPosition;
+                    // if the last haul hasn't put it back yet, it's still centered, so keep the saved original spot
+                    if (pendingRestore != null && pendingRestore.Pointer == found.Pointer)
+                    {
+                        originalLocal = pendingLocal;
+                        pendingRestore = null;
+                        // they're still switched off, so hand them to this haul to put back when it ends
+                        anchorModes.AddRange(pendingAnchors);
+                        disabled.AddRange(pendingDisabled);
+                        pendingAnchors.Clear();
+                        pendingDisabled.Clear();
+                    }
+                    else
+                    {
+                        FinishPendingRestore(true);
+                        originalLocal = found.localPosition;
+                    }
                     logged = false;
                     loggedLate = false;
                     hasTarget = false;
@@ -64,7 +101,16 @@ namespace TravoisHaul
                     hasTarget = true;
                 }
 
+                // Fallback: if the prompt is on screen and not centered yet after its first visible frame,
+                // hide it until it's centered.
+                bool wasOff = Mathf.Abs(before.x - targetWorld.x) > 0.0001f;
+                if (wasOff && legend.gameObject.activeInHierarchy && Time.frameCount > barFrame && hiddenAlphas.Count == 0)
+                    Hide(legend);
+
                 Apply();
+
+                if (hiddenAlphas.Count > 0 && Mathf.Abs(legend.position.x - targetWorld.x) <= 0.0001f)
+                    ShowHidden();
 
                 if (!logged)
                 {
@@ -78,14 +124,22 @@ namespace TravoisHaul
             }
         }
 
-        // After NGUI's own updates, in case something put the prompt back.
+        // After NGUI's own updates, in case something put the prompt back or enabled it later in the frame.
         internal static void LateUpdate()
         {
-            if (moved == null || !hasTarget) return;
+            if (!Haul.Running)
+            {
+                FinishPendingRestore();
+                return;
+            }
             try
             {
+                Update();
+                if (moved == null || !hasTarget) return;
                 Vector3 before = moved.position;
                 Apply();
+                if (hiddenAlphas.Count > 0 && Mathf.Abs(moved.position.x - targetWorld.x) <= 0.0001f)
+                    ShowHidden();
                 if (!loggedLate)
                 {
                     loggedLate = true;
@@ -107,17 +161,30 @@ namespace TravoisHaul
 
         internal static void Restore()
         {
-            candidatesLogged = false;
-            searchTimer = 0f;
-            if (moved == null) return;
+            FinishPendingRestore();
+            if (moved == null)
+            {
+                ShowHidden();
+                return;
+            }
             try
             {
-                moved.localPosition = originalLocal;
-                foreach (var a in anchorModes)
-                    if (a.Rect != null) a.Rect.updateAnchors = a.Mode;
-                foreach (var c in disabled)
-                    if (c.Component != null) c.Component.enabled = c.Enabled;
-                MelonLogger.Msg($"[TravoisHaul] Cancel prompt '{moved.name}' put back at {originalLocal}");
+                if (moved.gameObject.activeInHierarchy)
+                {
+                    // putting it back while it's still drawn would flash it in the corner, so wait until it's hidden
+                    pendingRestore = moved;
+                    pendingLocal = originalLocal;
+                    // anchors go back together with the position, or they'd pull it to the corner while it's still drawn
+                    pendingAnchors.AddRange(anchorModes);
+                    pendingDisabled.AddRange(disabled);
+                }
+                else
+                {
+                    PutAnchorsBack();
+                    moved.localPosition = originalLocal;
+                    ShowHidden();
+                }
+                MelonLogger.Msg($"[TravoisHaul] Cancel prompt '{moved.name}' put back at {originalLocal}{(pendingRestore != null ? " (once it's hidden)" : "")}");
             }
             catch (Exception e)
             {
@@ -129,8 +196,77 @@ namespace TravoisHaul
             hasTarget = false;
         }
 
-        // Finds active labels reading "Cancel" under the progress bar and the HUD, logs them all once, and returns
-        // the container of the visible one.
+        private static void FinishPendingRestore(bool force = false)
+        {
+            if (pendingRestore == null)
+            {
+                // destroyed in the meantime
+                if (!ReferenceEquals(pendingRestore, null)) { pendingRestore = null; ShowHidden(); }
+                return;
+            }
+            if (Haul.Running && !force) return;
+            if (!force && pendingRestore.gameObject.activeInHierarchy) return;
+            foreach (var a in pendingAnchors)
+                if (a.Rect != null) a.Rect.updateAnchors = a.Mode;
+            foreach (var c in pendingDisabled)
+                if (c.Component != null) c.Component.enabled = c.Enabled;
+            pendingAnchors.Clear();
+            pendingDisabled.Clear();
+            pendingRestore.localPosition = pendingLocal;
+            pendingRestore = null;
+            ShowHidden();
+        }
+
+        private static void PutAnchorsBack()
+        {
+            foreach (var a in anchorModes)
+                if (a.Rect != null) a.Rect.updateAnchors = a.Mode;
+            foreach (var c in disabled)
+                if (c.Component != null) c.Component.enabled = c.Enabled;
+        }
+
+        private static Transform ResolveCached()
+        {
+            if (cached != null) return cached;
+            if (string.IsNullOrEmpty(cachedPath)) return null;
+            Transform found = FindByPath(cachedPath);
+            if (found != null)
+            {
+                cached = found;
+                if (!cacheLogged) { cacheLogged = true; MelonLogger.Msg($"[TravoisHaul] Cancel prompt cache re-resolved '{cachedPath}'"); }
+            }
+            return found;
+        }
+
+        // walks the children directly, so inactive objects are found too
+        private static Transform FindByPath(string path)
+        {
+            string[] parts = path.Split('/');
+            var roots = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+            if (roots == null) return null;
+            for (int r = 0; r < roots.Length; r++)
+            {
+                if (roots[r] == null || roots[r].name != parts[0]) continue;
+                Transform t = roots[r].transform;
+                for (int i = 1; i < parts.Length && t != null; i++)
+                    t = ChildNamed(t, parts[i]);
+                if (t != null) return t;
+            }
+            return null;
+        }
+
+        private static Transform ChildNamed(Transform parent, string name)
+        {
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform c = parent.GetChild(i);
+                if (c != null && c.name == name) return c;
+            }
+            return null;
+        }
+
+        // Finds active labels reading "Cancel" under the progress bar and the HUD, logs them all on the first find
+        // of the session, and returns the container of the visible one.
         private static Transform FindCancelPrompt()
         {
             string cancelText = Localization.Get("GAMEPLAY_Cancel");
@@ -166,7 +302,30 @@ namespace TravoisHaul
                 foreach (var c in candidates)
                     MelonLogger.Msg($"[TravoisHaul]   '{Path(c.Container)}' active {c.Container.gameObject.activeInHierarchy}, world {c.Container.position}, label '{c.Label.text}'{(pick != null && pick.Pointer == c.Container.Pointer ? " <- chosen" : "")}");
             }
+            if (pick != null)
+            {
+                cached = pick;
+                cachedPath = Path(pick);
+            }
             return pick;
+        }
+
+        private static void Hide(Transform legend)
+        {
+            UIRect rect = legend.GetComponent<UIPanel>();
+            if (rect == null) rect = legend.GetComponent<UIWidget>();
+            if (rect == null) rect = legend.GetComponentInChildren<UIWidget>();
+            if (rect == null) return;
+            hiddenAlphas.Add((rect, rect.alpha));
+            rect.alpha = 0f;
+            MelonLogger.Msg($"[TravoisHaul] Cancel prompt '{legend.name}' hidden until it's centered");
+        }
+
+        private static void ShowHidden()
+        {
+            foreach (var h in hiddenAlphas)
+                if (h.Rect != null) h.Rect.alpha = h.Alpha;
+            hiddenAlphas.Clear();
         }
 
         private static void CollectLabels(Transform root, string cancelText, List<UILabel> into)

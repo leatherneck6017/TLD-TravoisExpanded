@@ -195,6 +195,7 @@ namespace TravoisHaul
             string label = up ? "HAULING TRAVOIS" : "LOWERING TRAVOIS";
             panel.Launch(label, activeSeconds, minutes, 0f, "", "", true, false,
                 DelegateSupport.ConvertDelegate<OnExitDelegate>(new Action<bool, bool, float>(OnBarDone)));
+            CancelLegend.BarOpened();
         }
 
         // Hauling itself takes half the effort of climbing, and the load adds to it. A travois as heavy as the player's
@@ -522,6 +523,7 @@ namespace TravoisHaul
             var panel = InterfaceManager.GetPanel<Panel_GenericProgressBar>();
             panel.Launch("LOWERING TRAVOIS", activeSeconds, minutes, 0f, "", "", true, false,
                 DelegateSupport.ConvertDelegate<OnExitDelegate>(new Action<bool, bool, float>(OnBarDone)));
+            CancelLegend.BarOpened();
         }
 
         // The haul key: whatever makes sense where the player is standing.
