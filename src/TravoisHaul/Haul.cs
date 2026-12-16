@@ -29,6 +29,7 @@ namespace TravoisHaul
         private static float staminaAtStart;
         private static float drainedTotal;
         private static bool loggedRate;
+        private static bool activeCanceling; // lowering a paused haul back down
 
         internal static bool Running => activeRecord != null;
 
@@ -251,7 +252,7 @@ namespace TravoisHaul
         // Mirrors PlayerClimbRope.UpdateStamina and UpdateFatigue, with the travois weight on top.
         private static void DrainLikeClimbing(float dt)
         {
-            bool up = activeRecord.Direction == HaulDirection.Up;
+            bool up = activeRecord.Direction == HaulDirection.Up && !activeCanceling;
             float effort = up ? 1f : Settings.settings.LoweringEffort / 100f;
             PlayerClimbRope pcr = GameManager.GetPlayerClimbRopeComponent();
             PlayerMovement movement = GameManager.GetPlayerMovementComponent();
@@ -308,6 +309,16 @@ namespace TravoisHaul
             activeGuid = null;
             activeTravois = null;
             activeClimb = null;
+
+            if (activeCanceling)
+            {
+                // interrupted or not, the cancel goes through
+                activeCanceling = false;
+                record.Progress = 0f;
+                TravoisHaulMod.Debug($"Canceled haul of {guid}{(success ? "" : " (lowering back cut short)")}, still tied at the bottom");
+                Message("HAUL CANCELED.");
+                return;
+            }
 
             bool up = record.Direction == HaulDirection.Up;
             float progress = activeStart + done * (1f - activeStart);
@@ -468,9 +479,49 @@ namespace TravoisHaul
         {
             HaulRecord record = HaulState.Get(guid);
             if (record == null || Running || record.Direction != HaulDirection.Up || record.Progress <= 0f) return;
-            record.Progress = 0f;
-            TravoisHaulMod.Debug($"Canceled haul of {guid}, still tied at the bottom");
-            Message("HAUL CANCELED.");
+
+            TravoisBigCarryItem travois = FindTravois(guid);
+            RopeClimb climb = Ropes.ByTop(Ropes.All(), record.Top);
+            if (travois == null || climb == null)
+            {
+                // nothing to lower back, so just reset it
+                record.Progress = 0f;
+                Message("HAUL CANCELED.");
+                return;
+            }
+
+            // lower it back down over the part already hauled, with the lowering speed, effort and game time
+            PlayerMovement pm = GameManager.GetPlayerMovementComponent();
+            PlayerClimbRope pcr = GameManager.GetPlayerClimbRopeComponent();
+            float climbSpeed = pcr != null ? pcr.m_ClimbSpeedDownFullyRested : 1f;
+            if (climbSpeed <= 0.05f) climbSpeed = 1f;
+            float speed = climbSpeed * Settings.settings.HaulSpeed / 100f;
+            float distance = climb.Length * record.Progress;
+
+            activeGuid = guid;
+            activeRecord = record;
+            activeTravois = travois;
+            activeClimb = climb;
+            activeCanceling = true;
+            activeStart = 0f;
+            activeSeconds = Mathf.Max(1f, distance / speed);
+            activeElapsed = 0f;
+            activeOutOfStamina = false;
+            panelGoneTimer = 0f;
+            activeWeightFactor = WeightFactor(travois);
+
+            staminaAtStart = pm.CurrentStamina;
+            drainedTotal = 0f;
+            loggedRate = false;
+            rechargeWasDisabled = pm.IsStaminaRechargeDisabled();
+            pm.DisableStaminaRecharge(true);
+
+            float minutes = distance * Settings.settings.MinutesPerMeter;
+            TravoisHaulMod.Debug($"Lowering canceled haul of {guid} back down: {distance:0.0} m, {activeSeconds:0.0} s, {minutes:0.0} game min");
+
+            var panel = InterfaceManager.GetPanel<Panel_GenericProgressBar>();
+            panel.Launch("LOWERING TRAVOIS", activeSeconds, minutes, 0f, "", "", true, false,
+                DelegateSupport.ConvertDelegate<OnExitDelegate>(new Action<bool, bool, float>(OnBarDone)));
         }
 
         // The haul key: whatever makes sense where the player is standing.
