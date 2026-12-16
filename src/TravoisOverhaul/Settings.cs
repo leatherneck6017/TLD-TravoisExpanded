@@ -33,6 +33,20 @@ namespace TravoisOverhaul
         [Slider(25f, 100f, 16, NumberFormat = "{0,3:D}%")]
         public int CrouchTowSpeed = 50;
 
+        [Name("Allow repair")]
+        [Description("Lets you repair a travois from your inventory with 1 cured deer hide and 1 cured maple sapling, using any knife or hatchet. You don't need a workbench.")]
+        public bool AllowRepair = true;
+
+        [Name("Repair condition")]
+        [Description("How much condition one travois repair restores.")]
+        [Slider(5f, 100f, 20, NumberFormat = "{0,3:D}%")]
+        public int RepairCondition = 25;
+
+        [Name("Repair time")]
+        [Description("How many game minutes one travois repair takes.")]
+        [Slider(5f, 240f, 48, NumberFormat = "{0,3:D} MIN")]
+        public int RepairMinutes = 30;
+
         [Section("Effort")]
         [Name("Stamina use")]
         [Description("Hauling drains stamina the same way climbing a rope does, scaled by how heavy the travois is compared to what you can carry. This scales it further. At 100%, an empty travois takes half of climbing's stamina and one as heavy as your carry capacity takes one and a half times it.")]

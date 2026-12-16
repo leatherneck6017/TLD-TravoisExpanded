@@ -266,5 +266,20 @@ namespace TravoisOverhaul
             private static void Postfix(ref float __result) => CrouchTowing.SpeedModifierPostfix(ref __result);
         }
 
+    [HarmonyPatch(typeof(GearItem), nameof(GearItem.CacheComponents))]
+    internal static class TravoisRepairCache
+    {
+        private static void Postfix(GearItem __instance) => TravoisRepair.Apply(__instance);
+    }
+
+    [HarmonyPatch(typeof(Panel_Inventory_Examine), "RefreshRepairPanel")]
+    internal static class TravoisRepairRefresh
+    {
+        private static void Prefix(Panel_Inventory_Examine __instance)
+        {
+            if (__instance != null) TravoisRepair.Apply(__instance.GearItem);
+        }
+    }
+
     }
 }

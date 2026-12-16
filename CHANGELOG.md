@@ -10,4 +10,5 @@ All notable changes to **Travois Overhaul** will be documented in this file.
 - Tied ropes and paused hauls are saved with your game.
 - You can now move while crouched and towing a travois. If you're crouched when you pick it up, you stand up for the pickup animation, then crouch again once you're towing. You can turn this off with ALLOW CROUCH TOWING in Mod Settings.
 - Crouched towing moves at the CROUCH TOW SPEED percent of your normal crouch walking speed. It defaults to 50%, and you can set it from 25% to 100%.
+- You can now repair a travois from your inventory with the normal repair option. Each repair takes 1 cured deer hide, 1 cured maple sapling and any knife or hatchet, and you don't need a workbench. ALLOW REPAIR turns it off, and REPAIR CONDITION and REPAIR TIME change how much it restores and how long it takes.
 - Settings are in OPTIONS > MOD SETTINGS > TRAVOIS OVERHAUL. The haul key defaults to N.

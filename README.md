@@ -18,6 +18,7 @@ It isn't free. You never climb with the travois on your back, but hauling drains
 - Picking up or carrying a tied travois unties it and gives the rope back, and any paused progress is reset. UNTIE in the travois menu does the same.
 - Tied ropes and paused hauls are saved with your game.
 - Crouch towing: you can move while crouched and towing a travois. If you're crouched when you pick it up, you stand up for the pickup animation, then crouch again once you're towing. Crouched towing is slower than a normal crouch walk, 50% of it by default.
+- Repair: once an empty travois is in your inventory, you can repair it with the normal inventory repair. It takes 1 cured deer hide, 1 cured maple sapling and any knife or hatchet, and you don't need a workbench.
 
 ## How to use it
 
@@ -42,6 +43,9 @@ Open OPTIONS > MOD SETTINGS > TRAVOIS OVERHAUL. Settings are saved in `Mods/Trav
 - HAUL KEY (default N): starts or resumes the haul at the top of a rope, and ties or lowers a travois you're standing next to. The travois menu and the rope anchor offer the same actions.
 - ALLOW CROUCH TOWING (default on): lets you move while crouched and towing a travois. If you're crouched when you pick it up, you stand up for the pickup animation and crouch again once you're towing.
 - CROUCH TOW SPEED (default 50%): how fast you move while crouched and towing a travois, as a percent of your normal crouch walking speed. You can set it from 25% to 100%.
+- ALLOW REPAIR (default on): lets you repair a travois from your inventory with 1 cured deer hide, 1 cured maple sapling and any knife or hatchet.
+- REPAIR CONDITION (default 25%): how much condition one travois repair restores.
+- REPAIR TIME (default 30 MIN): how many game minutes one travois repair takes.
 - ROPE REACH (default 5 M): how close the travois has to be to the end of the rope, and how close you have to be to the top to haul.
 - STAMINA USE (default 100%): scales how much stamina hauling takes. At 100%, hauling takes half of climbing's stamina plus the travois weight as a share of your carry capacity, so a travois as heavy as you can carry costs one and a half times climbing.
 - LOWERING EFFORT (default 60%): how much lowering costs compared to hauling up.
@@ -81,6 +85,10 @@ Open OPTIONS > MOD SETTINGS > TRAVOIS OVERHAUL. Settings are saved in `Mods/Trav
 ## Crouch towing
 
 The game lets you crouch while you're towing a travois, but it freezes your movement while you're crouched, and picking up the travois makes you stand up. With ALLOW CROUCH TOWING on, you can move while crouched and towing. If you're crouched when you pick the travois up, you stand up for the pickup animation, the same as when you pick it up standing, and then crouch again once you're towing. That avoids the camera dipping into the ground. Crouched towing moves at the CROUCH TOW SPEED percent of your normal crouch walking speed. It's on by default, and you can turn it off in OPTIONS > MOD SETTINGS > TRAVOIS OVERHAUL.
+
+## Repairing
+
+The game doesn't let you repair a travois. With ALLOW REPAIR on, an empty travois in your inventory can be repaired like other gear: open your inventory, select the travois and choose REPAIR. Each repair takes 1 cured deer hide, 1 cured maple sapling and any knife or hatchet, and you can do it anywhere, without a workbench. REPAIR CONDITION sets how much condition each repair restores, and REPAIR TIME sets how long it takes. When you drop the travois again, it keeps the condition you repaired.
 
 ## Good to know
 
