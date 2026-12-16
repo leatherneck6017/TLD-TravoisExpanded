@@ -23,6 +23,7 @@ namespace TravoisHaul
             if (sceneName == "MainMenu") HaulState.Clear();
             // ropes and travois belong to the scene, so rebuild both lists once here instead of searching every time
             Ropes.Invalidate();
+            if (sceneName != "MainMenu") BorrowedIcons.PrepareRopeIcon();
             try { Haul.SeedTravois(); }
             catch (Exception e) { MelonLogger.Error("Couldn't list the travois in this scene: " + e); }
         }
@@ -30,6 +31,7 @@ namespace TravoisHaul
         public override void OnUpdate()
         {
             if (Settings.settings == null || GameManager.GetPlayerManagerComponent() == null) return;
+            BorrowedIcons.PrepareRopeIcon();
             Haul.Update();
 
             // checking distances every frame isn't needed for a recovery tweak
