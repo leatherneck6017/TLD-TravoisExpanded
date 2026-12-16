@@ -181,11 +181,13 @@ namespace TravoisOverhaul
                 }
                 if (Settings.settings != null && Settings.settings.Debug)
                 {
-                    Panel_Inventory_Examine panel = toolsList.GetComponentInParent<Panel_Inventory_Examine>(true);
+                    // GetComponentInParent throws a verification exception in this interop build, so walk up instead
+                    Panel_Inventory_Examine panel = FindPanel(toolsList.transform);
                     string mode = panel != null ? (panel.m_IsGenericRepair ? "generic" : "normal") : "unknown";
                     TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois repair tools list: requires tool " + requiresTool +
                         ", entries before [" + before + "], removed " + removed + " no-tool entries, entries after [" + DescribeTools(tools) +
-                        "], repair mode " + mode + ", " + DescribeComponents(gearItem) + ", player tools [" + DescribePlayerTools(ours) + "]");
+                        "], tools list active " + toolsList.gameObject.activeInHierarchy +
+                        ", selected " + SelectedName(toolsList) + ", repair mode " + mode + ", " + DescribeComponents(gearItem) + ", player tools [" + DescribePlayerTools(ours) + "]");
                 }
             }
             catch (Exception e)
@@ -283,6 +285,48 @@ namespace TravoisOverhaul
             catch (Exception e)
             {
                 return "error " + e.Message;
+            }
+        }
+
+        private static Panel_Inventory_Examine FindPanel(Transform t)
+        {
+            for (int i = 0; t != null && i < 12; i++, t = t.parent)
+            {
+                Panel_Inventory_Examine p = t.GetComponent<Panel_Inventory_Examine>();
+                if (p != null) return p;
+            }
+            return null;
+        }
+
+        private static string SelectedName(ToolsList toolsList)
+        {
+            try
+            {
+                GameObject sel = toolsList.GetSelectedTool();
+                if (sel == null || sel.Pointer == IntPtr.Zero) return "none";
+                ToolsItem t = sel.GetComponent<ToolsItem>();
+                return sel.name + (t != null ? " (time x" + t.m_CraftingAndRepairTimeModifier + ")" : "");
+            }
+            catch (Exception e) { return "error " + e.Message; }
+        }
+
+        internal static void LogRepairClick(Panel_Inventory_Examine panel)
+        {
+            try
+            {
+                if (Settings.settings == null || !Settings.settings.Debug || panel == null) return;
+                GearItem gi = panel.GearItem;
+                if (gi == null || SpawnRegion.GetPrefabNameFromInstanceName(gi.name) != TravoisPrefab) return;
+                ToolsList list = panel.m_IsGenericRepair ? panel.m_GenericRepairToolsList : panel.m_RepairToolsList;
+                int count = list != null ? list.GetToolsCount() : -1;
+                string entries = list != null && list.m_Tools != null ? DescribeTools(list.m_Tools) : "";
+                TravoisOverhaulMod.Debug("[TravoisOverhaul] Travois REPAIR pressed: gear repair " + panel.m_GearItemRepair +
+                    ", generic " + panel.m_IsGenericRepair + ", tools " + count + " [" + entries + "], selected " +
+                    (list != null ? SelectedName(list) : "none") + (count > 1 ? ", should open the tool selector" : ", starts with the only tool"));
+            }
+            catch (Exception e)
+            {
+                MelonLoader.MelonLogger.Error("Couldn't log the travois repair click: " + e);
             }
         }
     }

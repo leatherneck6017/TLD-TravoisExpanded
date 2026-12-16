@@ -280,6 +280,12 @@ namespace TravoisOverhaul
             TravoisRepair.AfterRefreshTools(__instance, repairable, gearItem);
     }
 
+    [HarmonyPatch(typeof(Panel_Inventory_Examine), "OnRepair")]
+    internal static class TravoisRepairClick
+    {
+        private static void Prefix(Panel_Inventory_Examine __instance) => TravoisRepair.LogRepairClick(__instance);
+    }
+
     [HarmonyPatch(typeof(Panel_Inventory_Examine), "RefreshRepairPanel")]
     internal static class TravoisRepairRefresh
     {
