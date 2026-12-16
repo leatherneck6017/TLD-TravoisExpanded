@@ -11,12 +11,17 @@ namespace TravoisOverhaul
     // the pickup lerp is done and the travois is carried.
     internal static class CrouchTowing
     {
-        private const float RecrouchTimeout = 2f;
+        private const float RecrouchTimeout = 8f;
+        private const float SettleTime = 0.25f;
 
         private static bool inModifyMove;
         private static bool recrouchPending;   // picked up while crouched, waiting for OnCarried
         private static bool waitingForLerp;    // OnCarried ran, but the pickup lerp isn't done yet
         private static float waitStarted;
+        private static float lerpDoneAt = -1f;
+        private static float traceUntil = -1f;
+        private static float nextTrace;
+        private static float pickupStarted;
         private static TravoisBigCarryItem pendingTravois;
 
         internal static bool Allowed =>
@@ -43,6 +48,8 @@ namespace TravoisOverhaul
             if (pm == null || !pm.PlayerIsCrouched()) return;
             recrouchPending = true;
             pendingTravois = travois;
+            pickupStarted = Time.unscaledTime;
+            traceUntil = Time.unscaledTime + 8f;
             LogHeights("before pickup, crouched");
         }
 
@@ -66,17 +73,14 @@ namespace TravoisOverhaul
             }
             try
             {
-                var state = travois != null ? travois.m_PrepareState : TravoisBigCarryItem.TravoisPrepareState.None;
-                LogHeights("OnCarried, prepare state " + state);
-                if (state == TravoisBigCarryItem.TravoisPrepareState.None)
-                {
-                    Recrouch("pickup lerp done");
-                    return;
-                }
-                // the pickup lerp is still moving the camera, so crouch once it's finished
+                LogHeights("OnCarried, prepare state " + (travois != null ? travois.m_PrepareState.ToString() : "?"));
+                // OnCarried runs from inside FinishPreparing, before the prepare state is cleared, and the pickup
+                // animation keeps playing while controls are locked. Crouch only after both are done.
                 recrouchPending = false;
                 waitingForLerp = true;
+                lerpDoneAt = -1f;
                 waitStarted = Time.unscaledTime;
+                traceUntil = Time.unscaledTime + 5f;
             }
             catch (Exception e)
             {
@@ -88,6 +92,7 @@ namespace TravoisOverhaul
         // Called from the mod's OnLateUpdate.
         internal static void LateUpdate()
         {
+            Trace();
             if (!waitingForLerp) return;
             try
             {
@@ -97,10 +102,22 @@ namespace TravoisOverhaul
                     CancelPending();
                     return;
                 }
-                bool done = travois.m_PrepareState == TravoisBigCarryItem.TravoisPrepareState.None;
-                float waited = Time.unscaledTime - waitStarted;
-                if (done) Recrouch("pickup lerp done after " + waited.ToString("0.00") + " s");
-                else if (waited >= RecrouchTimeout) Recrouch("timed out after " + waited.ToString("0.00") + " s, prepare state " + travois.m_PrepareState);
+                float now = Time.unscaledTime;
+                float waited = now - waitStarted;
+                if (waited >= RecrouchTimeout)
+                {
+                    Recrouch("timed out after " + waited.ToString("0.00") + " s, prepare state " + travois.m_PrepareState + ", lock timer " + GameManager.m_LockControlsTimer.ToString("0.00"));
+                    return;
+                }
+                if (travois.m_PrepareState != TravoisBigCarryItem.TravoisPrepareState.None) return;
+                if (lerpDoneAt < 0f)
+                {
+                    lerpDoneAt = now;
+                    LogHeights("pickup lerp done after " + waited.ToString("0.00") + " s");
+                }
+                if (GameManager.m_LockControlsTimer > 0f) return;
+                if (now - lerpDoneAt < SettleTime) return;
+                Recrouch("pickup animation done after " + waited.ToString("0.00") + " s");
             }
             catch (Exception e)
             {
@@ -115,7 +132,9 @@ namespace TravoisOverhaul
             if (!Allowed) return;
             LogHeights("before re-crouch (" + why + ")");
             vp_FPSPlayer player = GameManager.GetVpFPSPlayer();
-            if (player != null) player.EnableCrouch(true);
+            // Snap instead of the smooth crouch: the pickup leaves the camera spring away from its rest height,
+            // and the smooth crouch carries that offset down for about a second, below the ground.
+            if (player != null) player.SnapToCrouch(true, vp_FPSPlayer.UnCrouchOptions.None);
             LogHeights("after re-crouch");
         }
 
@@ -125,6 +144,7 @@ namespace TravoisOverhaul
             recrouchPending = false;
             waitingForLerp = false;
             pendingTravois = null;
+            lerpDoneAt = -1f;
         }
 
         // GetMovementSpeedModifier is the travois speed multiplier applied to movement, crouched or not.
@@ -155,6 +175,38 @@ namespace TravoisOverhaul
             if (Time.unscaledTime - lastSpeedLog < 2f) return;
             lastSpeedLog = Time.unscaledTime;
             TravoisOverhaulMod.Debug($"[TravoisOverhaul] Crouch tow speed: vanilla travois modifier {vanilla:0.000}, replaced with {applied:0.000} of crouch walk speed");
+        }
+
+        // Debug log of the camera height for a few seconds around a crouched pickup.
+        private static void Trace()
+        {
+            if (traceUntil < 0f) return;
+            float now = Time.unscaledTime;
+            if (now > traceUntil) { traceUntil = -1f; return; }
+            if (now < nextTrace) return;
+            nextTrace = now + 0.1f;
+            if (Settings.settings == null || !Settings.settings.Debug) return;
+            try
+            {
+                Transform player = GameManager.GetPlayerTransform();
+                vp_FPSCamera cam = GameManager.GetVpFPSCamera();
+                PlayerManager pm = GameManager.GetPlayerManagerComponent();
+                string state = pendingTravois != null ? pendingTravois.m_PrepareState.ToString() : "-";
+                float py = player != null ? player.position.y : float.NaN;
+                string camText = "no camera";
+                if (cam != null)
+                {
+                    Vector3 w = cam.transform.position;
+                    Vector3 l = cam.transform.localPosition;
+                    camText = $"camera world y {w.y:0.000}, local y {l.y:0.000}, above player {w.y - py:0.000}, PositionOffset y {cam.PositionOffset.y:0.000}, m_OffsetY {cam.m_OffsetY:0.000}, spring y {cam.PositionSpring.y:0.000}";
+                }
+                TravoisOverhaulMod.Debug($"[TravoisOverhaul] Crouch pickup trace t {(now - pickupStarted):0.00}: crouched {(pm != null && pm.PlayerIsCrouched())}, prepare {state}, lock timer {GameManager.m_LockControlsTimer:0.00}, player y {py:0.000}, {camText}");
+            }
+            catch (Exception e)
+            {
+                traceUntil = -1f;
+                MelonLoader.MelonLogger.Error("Couldn't trace the crouch pickup camera: " + e);
+            }
         }
 
         private static void LogHeights(string when)
