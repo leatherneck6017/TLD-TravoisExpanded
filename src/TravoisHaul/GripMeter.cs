@@ -5,16 +5,18 @@ using UnityEngine;
 namespace TravoisHaul
 {
     // On a rope, the stamina ring in the lower right turns into the grip meter: the same ring with the hand icon
-    // (m_Sprite_ClimbCenter) in the middle. Vanilla only does that while the player is climbing, and hides the ring
-    // while an overlay like the progress bar is up. While our haul, lowering or cancel-lowering runs, show the ring
-    // with the hand icon and fill it from the stamina our drain uses. The ring is left to vanilla otherwise.
+    // (m_Sprite_ClimbCenter, Sprite_Climb) in the middle. All three center icons stay active as GameObjects; vanilla
+    // picks one by alpha. Vanilla only shows the hand while the player is climbing, and hides the ring while an
+    // overlay like the progress bar is up. While our haul, lowering or cancel-lowering runs, show the ring with the
+    // hand icon and fill it from the stamina our drain uses. The ring is left to vanilla otherwise.
     internal static class GripMeter
     {
         private static bool showing;
-        private static bool savedSprintCenter;
-        private static bool savedClimbCenter;
-        private static bool savedSpearCenter;
+        private static float savedSprintAlpha;
+        private static float savedClimbAlpha;
+        private static float savedSpearAlpha;
         private static bool saved;
+        private static Panel_HUD lastHud;
         private static float logTimer;
 
         // Called after Panel_HUD.UpdateStaminaBar, so vanilla has already set this frame's state.
@@ -22,6 +24,7 @@ namespace TravoisHaul
         {
             try
             {
+                if (hud != null) lastHud = hud;
                 if (!Haul.Running)
                 {
                     if (showing) Restore(hud);
@@ -36,35 +39,62 @@ namespace TravoisHaul
                     showing = true;
                     logTimer = 0f;
                     SaveIcons(hud);
-                    LogIcons(hud, "before");
+                    TravoisHaulMod.Debug("[TravoisHaul] Grip meter icons before: " + IconStates(hud));
                 }
 
-                if (!bar.gameObject.activeSelf) bar.gameObject.SetActive(true);
-                bar.alpha = 1f;
-                hud.m_SprintFadeTimeTracker = hud.m_SprintBar_SecondsBeforeFadeOut;
-
-                float fill = ClimbFill();
-                UISprite ring = hud.m_Sprite_SprintBar;
-                if (ring != null) ring.fillAmount = fill;
-                // the reduction and buff parts belong to sprinting, not to the grip meter
-                if (hud.m_Sprite_SprintReductionBar != null) hud.m_Sprite_SprintReductionBar.fillAmount = 0f;
-                if (hud.m_Sprite_SprintBuffBar != null) hud.m_Sprite_SprintBuffBar.fillAmount = 0f;
-
-                SetActive(hud.m_Sprite_SprintCenter, false);
-                SetActive(hud.m_Sprite_SpearCenter, false);
-                SetActive(hud.m_Sprite_ClimbCenter, true);
-
-                logTimer -= Time.unscaledDeltaTime;
-                if (logTimer <= 0f)
-                {
-                    logTimer = 2f;
-                    PlayerMovement pm = GameManager.GetPlayerMovementComponent();
-                    TravoisHaulMod.Debug($"[TravoisHaul] Grip meter '{Path(bar.transform)}' active {bar.gameObject.activeInHierarchy}, alpha {bar.alpha:0.00}, ring fill {(ring != null ? ring.fillAmount : -1f):0.00}, target {fill:0.00}, stamina {(pm != null ? pm.CurrentStamina : -1f):0.0}/{(pm != null ? pm.CurrentMaxStamina : -1f):0.0}; " + IconStates(hud));
-                }
+                Apply(hud, bar);
             }
             catch (Exception e)
             {
                 MelonLoader.MelonLogger.Error("Couldn't show the grip meter: " + e);
+            }
+        }
+
+        // After everything else in the frame, in case vanilla or an animation changed the icons after the stamina bar update.
+        internal static void LateUpdate()
+        {
+            if (!showing) return;
+            try
+            {
+                if (!Haul.Running)
+                {
+                    Restore(lastHud);
+                    return;
+                }
+                Panel_HUD hud = lastHud;
+                if (hud == null || hud.m_SprintBar == null) return;
+                Apply(hud, hud.m_SprintBar);
+            }
+            catch (Exception e)
+            {
+                MelonLoader.MelonLogger.Error("Couldn't keep the grip meter shown: " + e);
+            }
+        }
+
+        private static void Apply(Panel_HUD hud, UIWidget bar)
+        {
+            if (!bar.gameObject.activeSelf) bar.gameObject.SetActive(true);
+            bar.alpha = 1f;
+            hud.m_SprintFadeTimeTracker = hud.m_SprintBar_SecondsBeforeFadeOut;
+
+            float fill = ClimbFill();
+            UISprite ring = hud.m_Sprite_SprintBar;
+            if (ring != null) ring.fillAmount = fill;
+            // the reduction and buff parts belong to sprinting, not to the grip meter
+            if (hud.m_Sprite_SprintReductionBar != null) hud.m_Sprite_SprintReductionBar.fillAmount = 0f;
+            if (hud.m_Sprite_SprintBuffBar != null) hud.m_Sprite_SprintBuffBar.fillAmount = 0f;
+
+            // the center icons are switched by alpha, not by turning their objects off
+            ShowIcon(hud.m_Sprite_ClimbCenter, true);
+            ShowIcon(hud.m_Sprite_SprintCenter, false);
+            ShowIcon(hud.m_Sprite_SpearCenter, false);
+
+            logTimer -= Time.unscaledDeltaTime;
+            if (logTimer <= 0f)
+            {
+                logTimer = 2f;
+                PlayerMovement pm = GameManager.GetPlayerMovementComponent();
+                TravoisHaulMod.Debug($"[TravoisHaul] Grip meter '{Path(bar.transform)}' active {bar.gameObject.activeInHierarchy}, alpha {bar.alpha:0.00}, ring fill {(ring != null ? ring.fillAmount : -1f):0.00}, target {fill:0.00}, stamina {(pm != null ? pm.CurrentStamina : -1f):0.0}/{(pm != null ? pm.CurrentMaxStamina : -1f):0.0}; " + IconStates(hud));
             }
         }
 
@@ -80,9 +110,9 @@ namespace TravoisHaul
 
         private static void SaveIcons(Panel_HUD hud)
         {
-            savedSprintCenter = IsActive(hud.m_Sprite_SprintCenter);
-            savedClimbCenter = IsActive(hud.m_Sprite_ClimbCenter);
-            savedSpearCenter = IsActive(hud.m_Sprite_SpearCenter);
+            savedSprintAlpha = Alpha(hud.m_Sprite_SprintCenter);
+            savedClimbAlpha = Alpha(hud.m_Sprite_ClimbCenter);
+            savedSpearAlpha = Alpha(hud.m_Sprite_SpearCenter);
             saved = true;
         }
 
@@ -93,9 +123,10 @@ namespace TravoisHaul
             saved = false;
             try
             {
-                SetActive(hud.m_Sprite_SprintCenter, savedSprintCenter);
-                SetActive(hud.m_Sprite_ClimbCenter, savedClimbCenter);
-                SetActive(hud.m_Sprite_SpearCenter, savedSpearCenter);
+                // put back the alphas from before; vanilla keeps updating them from here
+                if (hud.m_Sprite_SprintCenter != null) hud.m_Sprite_SprintCenter.alpha = savedSprintAlpha;
+                if (hud.m_Sprite_ClimbCenter != null) hud.m_Sprite_ClimbCenter.alpha = savedClimbAlpha;
+                if (hud.m_Sprite_SpearCenter != null) hud.m_Sprite_SpearCenter.alpha = savedSpearAlpha;
                 TravoisHaulMod.Debug("[TravoisHaul] Grip meter handed back to vanilla; " + IconStates(hud));
             }
             catch (Exception e)
@@ -104,10 +135,16 @@ namespace TravoisHaul
             }
         }
 
-        private static void LogIcons(Panel_HUD hud, string when)
+        private static void ShowIcon(UISprite s, bool show)
         {
-            TravoisHaulMod.Debug($"[TravoisHaul] Grip meter icons {when}: " + IconStates(hud));
+            if (s == null) return;
+            if (!s.gameObject.activeSelf) s.gameObject.SetActive(true);
+            if (!s.enabled) s.enabled = true;
+            float want = show ? 1f : 0f;
+            if (Mathf.Abs(s.alpha - want) > 0.001f) s.alpha = want;
         }
+
+        private static float Alpha(UISprite s) => s != null ? s.alpha : 0f;
 
         private static string IconStates(Panel_HUD hud)
         {
@@ -117,14 +154,8 @@ namespace TravoisHaul
         private static string Describe(UISprite s)
         {
             if (s == null) return "missing";
-            return $"'{Path(s.transform)}' [{s.spriteName}] active {s.gameObject.activeSelf}";
-        }
-
-        private static bool IsActive(UISprite s) => s != null && s.gameObject.activeSelf;
-
-        private static void SetActive(UISprite s, bool active)
-        {
-            if (s != null && s.gameObject.activeSelf != active) s.gameObject.SetActive(active);
+            Vector3 scale = s.transform.localScale;
+            return $"'{s.name}' [{s.spriteName}] active {s.gameObject.activeSelf}/{s.gameObject.activeInHierarchy}, enabled {s.enabled}, alpha {s.alpha:0.00}, color a {s.color.a:0.00}, visible {s.isVisible}, depth {s.depth}, scale {scale.x:0.00}";
         }
 
         private static string Path(Transform t)

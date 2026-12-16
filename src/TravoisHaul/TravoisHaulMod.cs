@@ -32,6 +32,7 @@ namespace TravoisHaul
         public override void OnLateUpdate()
         {
             if (Haul.Running || CancelLegend.HasPendingRestore) CancelLegend.LateUpdate();
+            GripMeter.LateUpdate();
         }
 
         public override void OnUpdate()
