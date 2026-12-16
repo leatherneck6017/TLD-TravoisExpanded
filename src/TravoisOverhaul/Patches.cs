@@ -277,7 +277,9 @@ namespace TravoisOverhaul
     {
         private static void Prefix(Panel_Inventory_Examine __instance)
         {
-            if (__instance != null) TravoisRepair.Apply(__instance.GearItem);
+            if (__instance == null) return;
+            TravoisRepair.Apply(__instance.GearItem);
+            TravoisRepair.LogPanel(__instance);
         }
     }
 
