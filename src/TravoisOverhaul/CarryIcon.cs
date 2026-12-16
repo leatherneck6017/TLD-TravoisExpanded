@@ -99,19 +99,6 @@ namespace TravoisOverhaul
 
             List<UIAtlas> known = KnownAtlases();
 
-            // the override file wins
-            string overrideLine = ReadLine(Path.Combine(ModDir, "rope-icon.txt"));
-            if (overrideLine != null)
-            {
-                SplitEntry(overrideLine, out string wantAtlas, out string wantSprite);
-                UIAtlas found = FindSprite(known, wantAtlas, wantSprite, true);
-                if (found != null)
-                {
-                    Use(wantSprite, found);
-                    return;
-                }
-            }
-
             // a cached pick from an earlier session, checked in its own atlas only
             string cached = ReadLine(CachePath);
             if (cached != null)
@@ -195,37 +182,12 @@ namespace TravoisOverhaul
             return null;
         }
 
-        // Looks for a sprite by name in the known atlases, then in every atlas if allowed.
-        private static UIAtlas FindSprite(List<UIAtlas> known, string atlasName, string spriteName, bool searchAll)
-        {
-            if (string.IsNullOrEmpty(spriteName)) return null;
-            for (int i = 0; i < known.Count; i++)
-            {
-                if (atlasName != null && !known[i].name.Equals(atlasName, StringComparison.OrdinalIgnoreCase)) continue;
-                if (known[i].GetSprite(spriteName) != null) return known[i];
-            }
-            if (!searchAll) return null;
-            var all = Resources.FindObjectsOfTypeAll<UIAtlas>();
-            if (all == null) return null;
-            for (int i = 0; i < all.Length; i++)
-            {
-                UIAtlas atlas = all[i];
-                if (atlas == null) continue;
-                if (atlasName != null && !atlas.name.Equals(atlasName, StringComparison.OrdinalIgnoreCase)) continue;
-                if (atlas.GetSprite(spriteName) != null) return atlas;
-            }
-            return null;
-        }
-
         private static void FullScan(List<UIAtlas> known, string popupTake, string popupDeploy)
         {
-            var report = new List<string>();
-            string choice = null, source = null;
+            string choice = null;
             UIAtlas choiceAtlas = null;
             try
             {
-                report.Add($"Popup take rope icon: '{popupTake}', deploy rope icon: '{popupDeploy}' (both showed the hand)");
-
                 string climbCenter = null;
                 UIAtlas climbCenterAtlas = null;
                 if (InterfaceManager.TryGetPanel<Panel_HUD>(out Panel_HUD hud) && hud != null && hud.m_Sprite_ClimbCenter != null)
@@ -233,20 +195,18 @@ namespace TravoisOverhaul
                     climbCenter = hud.m_Sprite_ClimbCenter.spriteName;
                     climbCenterAtlas = hud.m_Sprite_ClimbCenter.atlas;
                 }
-                report.Add($"HUD climb center icon: '{climbCenter}', atlas '{(climbCenterAtlas != null ? climbCenterAtlas.name : "none")}'");
 
                 if (!LooksLikeHand(climbCenter, popupTake, popupDeploy) && climbCenterAtlas != null)
                 {
                     choice = climbCenter;
                     choiceAtlas = climbCenterAtlas;
-                    source = "HUD climb center icon";
                 }
 
                 string climbChoice = choice;
                 UIAtlas climbChoiceAtlas = choiceAtlas;
 
                 // the atlases the UI already uses first, every loaded atlas only if that finds nothing
-                ScanAtlases(known, popupTake, popupDeploy, report, ref choice, ref choiceAtlas);
+                ScanAtlases(known, popupTake, popupDeploy, ref choice, ref choiceAtlas);
                 // a hit that's only named after climbing isn't good enough, keep looking
                 if (choice != null && choice.IndexOf("rope", StringComparison.OrdinalIgnoreCase) < 0)
                 {
@@ -258,7 +218,6 @@ namespace TravoisOverhaul
                     choice = climbChoice;
                     choiceAtlas = climbChoiceAtlas;
                 }
-                string where = "atlases used by the HUD and picker";
                 if (choice == null)
                 {
                     var all = Resources.FindObjectsOfTypeAll<UIAtlas>();
@@ -266,12 +225,8 @@ namespace TravoisOverhaul
                     if (all != null)
                         for (int i = 0; i < all.Length; i++)
                             if (all[i] != null) rest.Add(all[i]);
-                    ScanAtlases(rest, popupTake, popupDeploy, report, ref choice, ref choiceAtlas);
-                    where = "all loaded atlases";
+                    ScanAtlases(rest, popupTake, popupDeploy, ref choice, ref choiceAtlas);
                 }
-                if (choice != null && climbChoice == null) source = "atlas scan of " + where;
-                report.Insert(0, $"Travois Overhaul sprite candidates, scanned {where}. Names containing 'rope' or 'climb':");
-
 
                 if (choice != null)
                 {
@@ -286,40 +241,22 @@ namespace TravoisOverhaul
                         MelonLogger.Error("Couldn't write the rope icon cache: " + e);
                     }
                 }
-                string result = choice != null
-                    ? $"Chosen rope icon: '{choice}' from atlas '{(choiceAtlas != null ? choiceAtlas.name : "none")}' ({source})"
-                    : "No rope icon found, UNTIE and TAKE ROPE keep ico_dismantle";
-                report.Add(result);
-                report.Add("To pick another sprite, put its name (or atlas:sprite) in Mods/TravoisOverhaul/rope-icon.txt and restart the game.");
             }
             catch (Exception e)
             {
-                report.Add("Sprite scan failed: " + e);
                 MelonLogger.Error("Couldn't scan for a rope icon: " + e);
-            }
-
-            try
-            {
-                Directory.CreateDirectory(ModDir);
-                File.WriteAllLines(Path.Combine(ModDir, "sprite-candidates.txt"), report);
-            }
-            catch (Exception e)
-            {
-                MelonLogger.Error("Couldn't write the sprite candidate list: " + e);
             }
         }
 
-        // One pass over each atlas's sprites. Returns the best score and sets the best choice.
-        private static int ScanAtlases(List<UIAtlas> atlases, string popupTake, string popupDeploy, List<string> report, ref string choice, ref UIAtlas choiceAtlas)
+        // One pass over each atlas's sprites, keeping the best scoring rope or climb sprite.
+        private static void ScanAtlases(List<UIAtlas> atlases, string popupTake, string popupDeploy, ref string choice, ref UIAtlas choiceAtlas)
         {
-            int bestScore = int.MinValue;
-            var hits = new System.Text.StringBuilder();
+            int best = int.MinValue;
             for (int i = 0; i < atlases.Count; i++)
             {
                 UIAtlas atlas = atlases[i];
                 if (atlas == null) continue;
                 var list = atlas.spriteList;
-                hits.Clear();
                 if (list != null)
                 {
                     for (int j = 0; j < list.Count; j++)
@@ -331,23 +268,19 @@ namespace TravoisOverhaul
                         bool rope = name.IndexOf("rope", StringComparison.OrdinalIgnoreCase) >= 0;
                         bool climb = name.IndexOf("climb", StringComparison.OrdinalIgnoreCase) >= 0;
                         if (!rope && !climb) continue;
-                        if (hits.Length > 0) hits.Append(", ");
-                        hits.Append(name);
                         if (LooksLikeHand(name, popupTake, popupDeploy)) continue;
                         int score = rope ? 100 : 10;
                         if (rope && climb) score += 20;
                         if (name.StartsWith("ico", StringComparison.OrdinalIgnoreCase)) score += 5;
-                        if (score > bestScore)
+                        if (score > best)
                         {
-                            bestScore = score;
+                            best = score;
                             choice = name;
                             choiceAtlas = atlas;
                         }
                     }
                 }
-                report.Add($"{atlas.name}: {(hits.Length > 0 ? hits.ToString() : "(no rope or climb sprites)")}");
             }
-            return bestScore;
         }
 
         // Falls back until the source can be read, then keeps the name.
