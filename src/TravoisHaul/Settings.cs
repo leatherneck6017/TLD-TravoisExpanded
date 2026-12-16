@@ -82,30 +82,6 @@ namespace TravoisHaul
                 settings = new HaulSettings();
             }
             settings.AddToModSettings("TRAVOIS HAUL");
-            MigrateHaulKey(dir);
-            settings.Save();
-        }
-
-        // The haul key used to default to H, which the game uses to put items away. Saved settings keep the old H,
-        // so switch it to N once. The marker file makes sure this only happens one time, so anyone who picks H
-        // again afterwards keeps it.
-        private static void MigrateHaulKey(string dir)
-        {
-            string marker = Path.Combine(dir, "haul-key-migrated.txt");
-            if (File.Exists(marker)) return;
-            try
-            {
-                if (settings.HaulKey == KeyCode.H)
-                {
-                    settings.HaulKey = KeyCode.N;
-                    MelonLoader.MelonLogger.Msg("Haul key changed from H to N, because the game uses H to put items away. You can pick another key in Mod Settings.");
-                }
-                File.WriteAllText(marker, "The haul key default moved from H to N.\n");
-            }
-            catch (Exception e)
-            {
-                MelonLoader.MelonLogger.Warning("Couldn't update the haul key: " + e.Message);
-            }
         }
     }
 }

@@ -6,7 +6,6 @@ All notable changes to **Travois Haul** will be documented in this file.
 
 ### Changed
 - Fixed the hitch the first time the travois menu opened. The rope icon is now looked up while the scene loads, and the result is saved in `Mods/TravoisHaul/rope-icon-cache.txt` so later sessions don't have to scan the atlases again.
-- The haul key now defaults to N instead of H, because the game uses H to put items away. If your saved settings still have H, it's switched to N once. You can pick another key in Mod Settings.
 
 ### Added
 - A paused haul can now be given up. While a haul is paused, the rope anchor at the top shows CANCEL next to RESUME. Canceling lowers the travois back down over the part already hauled, using the lowering effort and time, and if that's interrupted it still finishes the cancel. The travois ends up tied at the bottom, and HAUL UP is offered again. The rope stays on the travois until you untie it at the bottom.
