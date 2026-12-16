@@ -370,7 +370,6 @@ namespace TravoisOverhaul
         // The picker takes a localization key and a sprite name, not plain text. Keys starting with TRAVOISOVERHAUL_
         // are answered by the Localization patch, the sprites are ones the game's own pickers already use.
         internal const string RopeIcon = "ico_climb";
-        internal const string UntieIcon = "ico_dismantle";
 
         internal static readonly Dictionary<string, string> Text = new Dictionary<string, string>
         {
@@ -389,7 +388,6 @@ namespace TravoisOverhaul
             internal string Key;
             internal string Icon = RopeIcon;
             internal Action Run;
-            internal string Label => Text.TryGetValue(Key, out string t) ? t : Key;
         }
 
         // Actions for a dropped travois the player is interacting with.

@@ -107,10 +107,9 @@ namespace TravoisOverhaul
                 UIAtlas found = FindSprite(known, wantAtlas, wantSprite, true);
                 if (found != null)
                 {
-                    Use(wantSprite, found, "override file rope-icon.txt");
+                    Use(wantSprite, found);
                     return;
                 }
-                MelonLogger.Msg($"[TravoisOverhaul] Override '{overrideLine}' wasn't found in any atlas");
             }
 
             // a cached pick from an earlier session, checked in its own atlas only
@@ -121,21 +120,19 @@ namespace TravoisOverhaul
                 UIAtlas atlas = atlasName != null ? FindAtlas(known, atlasName) : null;
                 if (atlas != null && !string.IsNullOrEmpty(spriteName) && atlas.GetSprite(spriteName) != null)
                 {
-                    Use(spriteName, atlas, "cache");
+                    Use(spriteName, atlas);
                     return;
                 }
                 if (File.Exists(CachePath)) File.Delete(CachePath);
-                MelonLogger.Msg($"[TravoisOverhaul] Cached rope icon '{cached}' is no longer valid, scanning again");
             }
 
             FullScan(known, popupTake, popupDeploy);
         }
 
-        private static void Use(string sprite, UIAtlas atlas, string source)
+        private static void Use(string sprite, UIAtlas atlas)
         {
             Rope.Sprite = sprite;
             Rope.Atlas = atlas;
-            MelonLogger.Msg($"[TravoisOverhaul] Chosen rope icon: '{sprite}' from atlas '{(atlas != null ? atlas.name : "none")}' ({source})");
         }
 
         private static string ReadLine(string path)
@@ -278,7 +275,7 @@ namespace TravoisOverhaul
 
                 if (choice != null)
                 {
-                    Use(choice, choiceAtlas, source);
+                    Use(choice, choiceAtlas);
                     try
                     {
                         Directory.CreateDirectory(ModDir);

@@ -52,7 +52,7 @@ namespace TravoisOverhaul
             string scene = GameManager.m_ActiveScene;
             if (cached == null || cachedScene != scene)
             {
-                cached = Build(UnityEngine.Object.FindObjectsOfType<Rope>());
+                cached = Build();
                 cachedScene = scene;
                 TravoisOverhaulMod.Debug($"Cached {cached.Count} deployed rope(s) in {scene}");
             }
@@ -62,13 +62,13 @@ namespace TravoisOverhaul
                 for (int i = 0; i < cached.Count; i++)
                 {
                     Rope rope = cached[i].Rope;
-                    if (rope == null || !rope.gameObject.activeInHierarchy) { cached = Build(UnityEngine.Object.FindObjectsOfType<Rope>()); break; }
+                    if (rope == null || !rope.gameObject.activeInHierarchy) { cached = Build(); break; }
                 }
             }
             return cached;
         }
 
-        private static List<RopeClimb> Build(Rope[] ropes)
+        private static List<RopeClimb> Build()
         {
             var list = new List<RopeClimb>();
             // ledges can be switched off while nobody is on the rope, so look at inactive ones too
