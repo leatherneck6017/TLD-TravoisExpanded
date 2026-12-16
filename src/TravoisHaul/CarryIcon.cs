@@ -272,7 +272,7 @@ namespace TravoisHaul
                     ScanAtlases(rest, popupTake, popupDeploy, report, ref choice, ref choiceAtlas);
                     where = "all loaded atlases";
                 }
-                if (choice != null) source = "atlas scan of " + where;
+                if (choice != null && climbChoice == null) source = "atlas scan of " + where;
                 report.Insert(0, $"Travois Haul sprite candidates, scanned {where}. Names containing 'rope' or 'climb':");
 
 
