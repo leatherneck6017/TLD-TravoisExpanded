@@ -222,6 +222,7 @@ namespace TravoisOverhaul
 
                 Vector3 finalPos = hit.point;
                 Quaternion finalRot = facing;
+                bool moved = false;
                 if (drop != null)
                 {
                     if (!drop.TryFindDropPositionAndAngle(hit.point, facing, out Vector3 found, out Quaternion foundRot))
@@ -231,15 +232,138 @@ namespace TravoisOverhaul
                     { Reject(label, $"the drop test moved it to {found}"); continue; }
                     finalPos = found;
                     finalRot = foundRot;
+                    moved = (found - hit.point).sqrMagnitude > 0.0001f;
+                }
+
+                // the game's drop test can shift the spot, so check where it would really land
+                string used = moved ? "drop-test" : "candidate";
+                if (!ValidateLanding(finalPos, origin, climb, drop, player, travois.transform, out string bad))
+                {
+                    Reject(label, $"{used} spot {finalPos} failed the landing check: {bad}");
+                    if (!moved) continue;
+                    used = "candidate";
+                    finalPos = hit.point;
+                    finalRot = facing;
+                    if (!ValidateLanding(finalPos, origin, climb, drop, player, travois.transform, out bad))
+                    {
+                        Reject(label, $"candidate spot {finalPos} failed the landing check too: {bad}");
+                        continue;
+                    }
                 }
 
                 pos = finalPos;
                 rot = finalRot;
-                TravoisOverhaulMod.Debug($"Chose {finalPos} at the {end} ({label}, score {c.Score:0.00}), source: {source}, surface: {hit.collider.name}");
+                TravoisOverhaulMod.Debug($"Chose {finalPos} at the {end} ({label}, score {c.Score:0.00}), spot: {used}, source: {source}, surface: {hit.collider.name}");
                 return true;
             }
-            TravoisOverhaulMod.Debug($"No valid spot at the {end} after {candidates.Count} candidates");
+            TravoisOverhaulMod.Debug($"No valid spot at the {end} after {candidates.Count} candidates, spot: none");
             return false;
+        }
+
+        private const float MaxSideways = 5f;
+        private const float TravoisHeight = 1.5f;
+        private const float UnderTerrainTolerance = 0.3f;
+
+        // Final say on where the travois would land: on ground, above the terrain, near the ledge end, level enough,
+        // and with room for the whole travois.
+        private static bool ValidateLanding(Vector3 pos, Vector3 origin, RopeClimb climb, TravoisDropSettings drop, Transform player, Transform travois, out string why)
+        {
+            why = null;
+            float side = Vector3.Distance(Flat(pos), Flat(origin));
+            if (side > MaxSideways) { why = $"{side:0.00} m sideways from the ledge end"; return false; }
+            float dy = pos.y - origin.y;
+            if (dy > MaxHigher) { why = $"{dy:0.00} m higher than the ledge end"; return false; }
+            if (dy < -MaxLower) { why = $"{-dy:0.00} m below the ledge end"; return false; }
+
+            if (!Surface(pos, pos.y + 0.5f, 2f, player, travois, climb.Anchor, out RaycastHit ground, out string noGround))
+            { why = "no ground below it (" + noGround + ")"; return false; }
+            if (pos.y - ground.point.y > 0.5f) { why = $"floating {pos.y - ground.point.y:0.00} m above the ground"; return false; }
+            if (ground.normal.y < MinSlopeNormalY) { why = $"ground too steep (normal y {ground.normal.y:0.00})"; return false; }
+            if (UnderTerrain(pos, out string under)) { why = under; return false; }
+
+            if (!ClearTall(pos, ground, Facing(ground, pos, origin), drop, player, travois, out string blocker))
+            { why = "blocked by " + blocker; return false; }
+            // a ceiling or overhang right above it
+            var above = Physics.RaycastAll(pos + Vector3.up * 0.3f, Vector3.up, TravoisHeight, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (above != null)
+            {
+                foreach (RaycastHit h in above)
+                {
+                    Collider col = h.collider;
+                    if (col == null || IsMine(col.transform, player) || IsMine(col.transform, travois)) continue;
+                    if (col.GetComponentInParent<Rope>() != null) continue;
+                    why = $"ceiling {h.distance + 0.3f:0.00} m above it ({col.name})";
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static Quaternion Facing(RaycastHit ground, Vector3 pos, Vector3 origin)
+        {
+            Vector3 flatDir = Flat(pos - origin);
+            if (flatDir.sqrMagnitude < 0.0001f) flatDir = Vector3.forward;
+            return Quaternion.FromToRotation(Vector3.up, ground.normal) * Quaternion.LookRotation(flatDir.normalized, Vector3.up);
+        }
+
+        // Same idea as the game's own check on load: a long ray straight down from high above that hits terrain
+        // before it gets near the travois means the terrain is over it. Terrain height is checked as well.
+        private static bool UnderTerrain(Vector3 pos, out string why)
+        {
+            why = null;
+            var hits = Physics.RaycastAll(pos + Vector3.up * 1000f, Vector3.down, 999f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (hits != null)
+            {
+                foreach (RaycastHit h in hits)
+                {
+                    if (h.collider == null || h.collider.TryCast<TerrainCollider>() == null) continue;
+                    why = $"under the terrain ({h.point.y - pos.y:0.00} m of terrain above it)";
+                    return true;
+                }
+            }
+            var terrains = Terrain.activeTerrains;
+            if (terrains != null)
+            {
+                for (int i = 0; i < terrains.Length; i++)
+                {
+                    Terrain t = terrains[i];
+                    if (t == null || t.terrainData == null) continue;
+                    Vector3 tp = t.GetPosition();
+                    Vector3 size = t.terrainData.size;
+                    if (pos.x < tp.x || pos.z < tp.z || pos.x > tp.x + size.x || pos.z > tp.z + size.z) continue;
+                    float height = t.SampleHeight(pos) + tp.y;
+                    if (pos.y < height - UnderTerrainTolerance)
+                    {
+                        why = $"{height - pos.y:0.00} m below the terrain surface";
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Like Clear, but the box covers the travois from just above the ground up to its full height.
+        private static bool ClearTall(Vector3 pos, RaycastHit ground, Quaternion facing, TravoisDropSettings drop, Transform player, Transform travois, out string blocker)
+        {
+            blocker = null;
+            float width = drop != null ? drop.Width : 1f;
+            float length = drop != null ? drop.Length : 2f;
+            const float bottom = 0.1f;
+            float top = TravoisHeight + 0.1f;
+            Vector3 center = pos + Vector3.up * ((bottom + top) * 0.5f);
+            Vector3 half = new Vector3(width * 0.5f + 0.1f, (top - bottom) * 0.5f, length * 0.5f + 0.1f);
+            var hits = Physics.OverlapBox(center, half, facing, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (hits == null) return true;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider c = hits[i];
+                if (c == null || c == ground.collider) continue;
+                if (IsMine(c.transform, player) || IsMine(c.transform, travois)) continue;
+                if (c.GetComponentInParent<Rope>() != null) continue;
+                blocker = c.name;
+                return false;
+            }
+            return true;
         }
 
         private static void Reject(string label, string reason) => TravoisOverhaulMod.Debug($"  rejected {label}: {reason}");

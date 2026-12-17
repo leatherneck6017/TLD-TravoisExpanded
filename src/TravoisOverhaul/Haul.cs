@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Il2Cpp;
+using MelonLoader;
 using Il2CppInterop.Runtime;
 using Il2CppTLD.BigCarry;
 using Il2CppTLD.Gameplay;
@@ -294,6 +295,44 @@ namespace TravoisOverhaul
 
         private static void Finish(bool success)
         {
+            try
+            {
+                FinishHaul(success);
+            }
+            catch (Exception e)
+            {
+                MelonLogger.Error("The haul didn't end cleanly: " + e);
+                // leave it tied and almost done rather than losing the haul
+                if (activeRecord != null && !activeCanceling) activeRecord.Progress = 0.99f;
+            }
+            finally
+            {
+                activeCanceling = false;
+                activeRecord = null;
+                activeGuid = null;
+                activeTravois = null;
+                activeClimb = null;
+                RestorePlayerState();
+            }
+        }
+
+        private static void RestorePlayerState()
+        {
+            try
+            {
+                PlayerMovement pm = GameManager.GetPlayerMovementComponent();
+                if (pm != null && !rechargeWasDisabled) pm.DisableStaminaRecharge(false);
+            }
+            catch (Exception e)
+            {
+                MelonLogger.Error("Couldn't restore stamina recharge after the haul: " + e);
+            }
+            try { CancelLegend.Restore(); }
+            catch (Exception e) { MelonLogger.Error("Couldn't restore the cancel prompt after the haul: " + e); }
+        }
+
+        private static void FinishHaul(bool success)
+        {
             HaulRecord record = activeRecord;
             string guid = activeGuid;
             TravoisBigCarryItem travois = activeTravois;
@@ -306,10 +345,6 @@ namespace TravoisOverhaul
             if (pm != null)
                 TravoisOverhaulMod.Debug($"Haul ended: stamina {staminaAtStart:0.0} -> {pm.CurrentStamina:0.0} (drained {drainedTotal:0.0} over {activeElapsed:0.0} s, {(activeElapsed > 0.01f ? drainedTotal / activeElapsed : 0f):0.00}/s)");
             CancelLegend.Restore();
-            activeRecord = null;
-            activeGuid = null;
-            activeTravois = null;
-            activeClimb = null;
 
             if (activeCanceling)
             {
@@ -334,16 +369,46 @@ namespace TravoisOverhaul
                 return;
             }
 
-            if (travois == null || !Ropes.TryFindSpot(travois, climb, up, out Vector3 pos, out Quaternion rot))
+            bool placed = false;
+            if (travois != null)
             {
-                record.Progress = 0.99f;
-                Message("NO ROOM TO LAND THE TRAVOIS");
-                return;
+                Vector3 startPos = travois.transform.position;
+                Quaternion startRot = travois.transform.rotation;
+                try
+                {
+                    if (Ropes.TryFindSpot(travois, climb, up, out Vector3 pos, out Quaternion rot))
+                    {
+                        travois.SetPositionAndRotation(pos, rot);
+                        travois.m_LastDroppedPosition = pos;
+                        travois.m_LastDroppedRotation = rot;
+                        placed = true;
+                        TravoisOverhaulMod.Debug($"Moved {guid} from {startPos} to {pos}");
+                    }
+                }
+                catch (Exception e)
+                {
+                    MelonLogger.Error("Couldn't place the travois after the haul, leaving it where it started: " + e);
+                    try
+                    {
+                        travois.SetPositionAndRotation(startPos, startRot);
+                        travois.m_LastDroppedPosition = startPos;
+                        travois.m_LastDroppedRotation = startRot;
+                    }
+                    catch (Exception restoreError)
+                    {
+                        MelonLogger.Error("Couldn't put the travois back where it started: " + restoreError);
+                    }
+                }
             }
 
-            travois.SetPositionAndRotation(pos, rot);
-            travois.m_LastDroppedPosition = pos;
-            travois.m_LastDroppedRotation = rot;
+            if (!placed)
+            {
+                // still tied and waiting, so resuming tries the landing again
+                record.Progress = 0.99f;
+                TravoisOverhaulMod.Debug($"Not moved {guid}, spot: none, kept at 99%");
+                Message("NO ROOM TO LAND THE TRAVOIS HERE");
+                return;
+            }
             float wear = Settings.settings.RopeWear / 100f;
 
             if (up)
@@ -362,7 +427,6 @@ namespace TravoisOverhaul
                 record.RopeCondition -= wear;
                 Message("TRAVOIS LOWERED. PICK IT UP AT THE BOTTOM TO UNTIE THE ROPE.");
             }
-            TravoisOverhaulMod.Debug($"Moved {guid} to {pos}");
         }
 
         // ---------- what the player can do here ----------
