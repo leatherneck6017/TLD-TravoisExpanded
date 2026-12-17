@@ -3,9 +3,9 @@
 [![Total Downloads](https://img.shields.io/github/downloads/leatherneck6017/TLD-TravoisOverhaul/total.svg?label=total%20downloads)](https://github.com/leatherneck6017/TLD-TravoisOverhaul/releases)
 [![Latest Downloads](https://img.shields.io/github/downloads/leatherneck6017/TLD-TravoisOverhaul/latest/total.svg?label=latest%20downloads)](https://github.com/leatherneck6017/TLD-TravoisOverhaul/releases/latest)
 
-The game won't let a travois come with you past a rope climb, so a loaded travois usually means taking the long way around. Travois Overhaul gives you another option: tie a spare rope to it, climb up, and haul it up after you. Or lower it down from the top before you climb down.
+Travois Overhaul makes the travois a lot more useful. You can haul it up or lower it down a rope climb instead of taking the long way around, tow it while crouched, and repair it from your inventory when it wears down.
 
-It isn't free. You never climb with the travois on your back, but hauling drains your stamina the same way climbing does, and a heavier travois drains it faster.
+Hauling isn't free. You never climb with the travois on your back, but it drains your stamina the same way climbing does, and a heavier travois drains it faster.
 
 ## Features
 
@@ -39,13 +39,10 @@ Going down:
 
 Open OPTIONS > MOD SETTINGS > TRAVOIS OVERHAUL. Settings are saved in `Mods/TravoisOverhaul/TravoisOverhaul.json`.
 
+### Haul
+
 - ENABLED (default on): turns the mod on or off without uninstalling it.
 - HAUL KEY (default N): starts or resumes the haul at the top of a rope, and ties or lowers a travois you're standing next to. The travois menu and the rope anchor offer the same actions.
-- ALLOW CROUCH TOWING (default on): lets you move while crouched and towing a travois. If you're crouched when you pick it up, you stand up for the pickup animation and crouch again once you're towing.
-- CROUCH TOW SPEED (default 50%): how fast you move while crouched and towing a travois, as a percent of your normal crouch walking speed. You can set it from 25% to 100%.
-- ALLOW REPAIR (default on): lets you repair a travois from your inventory with 1 cured deer hide, 1 cured maple sapling and any knife or hatchet.
-- REPAIR CONDITION (default 25%): how much condition one travois repair restores.
-- REPAIR TIME (default 30 MIN): how many game minutes one travois repair takes.
 - ROPE REACH (default 5 M): how close the travois has to be to the end of the rope, and how close you have to be to the top to haul.
 - STAMINA USE (default 100%): scales how much stamina hauling takes. At 100%, hauling takes half of climbing's stamina plus the travois weight as a share of your carry capacity, so a travois as heavy as you can carry costs one and a half times climbing.
 - LOWERING EFFORT (default 60%): how much lowering costs compared to hauling up.
@@ -53,6 +50,20 @@ Open OPTIONS > MOD SETTINGS > TRAVOIS OVERHAUL. Settings are saved in `Mods/Trav
 - GAME MINUTES PER METER (default 1): how much game time passes for each meter of rope.
 - PAUSED RECOVERY (default 50%): how fast stamina comes back while you're holding a paused haul at the top.
 - ROPE WEAR (default 2%): how much condition the haul rope loses each time it hauls or lowers a travois all the way.
+
+### Crouch
+
+- ALLOW CROUCH TOWING (default on): lets you move while crouched and towing a travois. If you're crouched when you pick it up, you stand up for the pickup animation and crouch again once you're towing.
+- CROUCH TOW SPEED (default 50%): how fast you move while crouched and towing a travois, as a percent of your normal crouch walking speed. You can set it from 25% to 100%.
+
+### Repair
+
+- ALLOW REPAIR (default on): lets you repair a travois from your inventory with 1 cured deer hide, 1 cured maple sapling and any knife or hatchet.
+- REPAIR CONDITION (default 25%): how much condition one travois repair restores.
+- REPAIR TIME (default 30 MIN): how many game minutes one travois repair takes.
+
+### Other
+
 - DEBUG LOG (default off): writes what the mod is doing to the MelonLoader log. Turn this on if something doesn't work, and include `MelonLoader/Latest.log` when you report it.
 
 ## Requirements
