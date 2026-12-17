@@ -4,7 +4,7 @@ using Il2Cpp;
 using MelonLoader;
 using UnityEngine;
 
-namespace TravoisOverhaul
+namespace TravoisExpanded
 {
     // The cancel prompt on the progress bar sits in the corner where the stamina ring is, and hauling shows the
     // stamina ring. While our haul or lowering runs, the prompt is centered horizontally, at the same height.

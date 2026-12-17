@@ -3,7 +3,7 @@ using Il2Cpp;
 using Il2CppTLD.BigCarry;
 using UnityEngine;
 
-namespace TravoisOverhaul
+namespace TravoisExpanded
 {
     // Vanilla lets you crouch while towing a travois, but TravoisMovement.ModifyMove returns no movement while
     // crouched, and BigCarrySystem.Carry stands you up when you start towing. The pickup lerp moves the camera
@@ -158,7 +158,7 @@ namespace TravoisOverhaul
             if (Settings.settings == null || !Settings.settings.Debug) return;
             if (Time.unscaledTime - lastSpeedLog < 2f) return;
             lastSpeedLog = Time.unscaledTime;
-            TravoisOverhaulMod.Debug($"[TravoisOverhaul] Crouch tow speed: vanilla travois modifier {vanilla:0.000}, replaced with {applied:0.000} of crouch walk speed");
+            TravoisExpandedMod.Debug($"Crouch tow speed: vanilla travois modifier {vanilla:0.000}, replaced with {applied:0.000} of crouch walk speed");
         }
     }
 }

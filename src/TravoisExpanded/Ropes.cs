@@ -1,10 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Il2Cpp;
 using Il2CppTLD.BigCarry;
 using UnityEngine;
 
-namespace TravoisOverhaul
+namespace TravoisExpanded
 {
     // A deployed rope climb, reduced to what hauling needs.
     internal class RopeClimb
@@ -36,7 +37,12 @@ namespace TravoisOverhaul
     {
         private const float MaxHigher = 0.75f;   // a landing spot can't sit higher than where the player dismounts
         private const float MaxLower = 1.0f;     // or drop away below it
-        private const float MinSlopeNormalY = 0.82f;
+        private const float SlopeMargin = 4f;        // degrees on top of the travois's own slope limit, for sampling noise
+        private const float FallbackSlopeAngle = 35f; // vanilla's travois slope limit, used if the travois doesn't give one
+        private const float MaxSlopeAngle = 80f;
+        internal const float MaxHeightDiff = 4f;  // how far up or down from a rope end something can be and still count
+        internal const float SameTopDistance = 1.5f; // rope tops closer than this belong to the same climb
+        private const float AnchorSearchDistance = 8f; // how far from an anchor to look for its rope top
 
         // Scanning the scene for ropes and ledges is slow, so the ropes are found once per scene. Whether each one can
         // be used is checked on every call, which is cheap.
@@ -91,18 +97,20 @@ namespace TravoisOverhaul
                 if (text != lastSummary)
                 {
                     lastSummary = text;
-                    TravoisOverhaulMod.Debug(text);
+                    TravoisExpandedMod.Debug(text);
                 }
             }
             return usable;
         }
 
-        private static Transform StandPoint(RopeLedge ledge)
+        private static Transform DismountPoint(RopeLedge ledge)
         {
             if (ledge.m_DismountPoint != null) return ledge.m_DismountPoint;
             if (ledge.m_LedgeAccess != null && ledge.m_LedgeAccess.m_ExitPoint != null) return ledge.m_LedgeAccess.m_ExitPoint;
-            return ledge.transform;
+            return null;
         }
+
+        private static Transform StandPoint(RopeLedge ledge) => DismountPoint(ledge) ?? ledge.transform;
 
         private static bool Same(Component a, Component b) => a != null && b != null && a.Pointer == b.Pointer;
 
@@ -152,7 +160,7 @@ namespace TravoisOverhaul
                 {
                     if (ledge == null) continue;
                     Transform stand = StandPoint(ledge);
-                    if (Mathf.Abs(stand.position.y - climb.Top.y) > 4f) continue;
+                    if (Mathf.Abs(stand.position.y - climb.Top.y) > MaxHeightDiff) continue;
                     if (ledge.m_Rope != null && ledge.m_Rope.Pointer == rope.Pointer)
                     {
                         match = ledge;
@@ -162,11 +170,7 @@ namespace TravoisOverhaul
                     float d = Vector3.Distance(ledge.transform.position, climb.Top);
                     if (d < matchDist) { matchDist = d; match = ledge; }
                 }
-                if (match != null)
-                {
-                    if (match.m_DismountPoint != null) climb.Dismount = match.m_DismountPoint;
-                    else if (match.m_LedgeAccess != null && match.m_LedgeAccess.m_ExitPoint != null) climb.Dismount = match.m_LedgeAccess.m_ExitPoint;
-                }
+                if (match != null) climb.Dismount = DismountPoint(match);
 
                 Vector3 away = Flat(climb.Top - climb.Bottom);
                 if (climb.Anchor != null)
@@ -182,7 +186,7 @@ namespace TravoisOverhaul
                 climb.TopGround = GroundAt(topRef, climb.Top);
                 climb.LowerEnd = RealLowerEnd(rope, climb, out string note);
                 climb.LowerEndNote = note;
-                // step back from the lower end away from the cliff, like before, but from the real lower end
+                // step back from the lower end away from the cliff
                 Vector3 bottomRef = climb.LowerEnd - climb.AwayFromEdge * 1f;
                 climb.BottomGround = BottomGroundAt(bottomRef, climb.LowerEnd);
                 list.Add(climb);
@@ -198,7 +202,7 @@ namespace TravoisOverhaul
             {
                 Vector3 end = top ? c.TopGround : c.BottomGround;
                 float d = Vector3.Distance(Flat(pos), Flat(end));
-                if (d > bestDist || Mathf.Abs(pos.y - end.y) > 4f) continue;
+                if (d > bestDist || Mathf.Abs(pos.y - end.y) > MaxHeightDiff) continue;
                 best = c;
                 bestDist = d;
             }
@@ -208,7 +212,7 @@ namespace TravoisOverhaul
         internal static RopeClimb ByTop(List<RopeClimb> climbs, Vector3 top)
         {
             foreach (var c in climbs)
-                if (Vector3.Distance(c.Top, top) < 1.5f)
+                if (Vector3.Distance(c.Top, top) < SameTopDistance)
                     return c;
             return null;
         }
@@ -235,7 +239,25 @@ namespace TravoisOverhaul
                 : "rope bottom";
             Vector3 along = climb.AwayFromEdge; // bottom to top, toward the ledge
             Vector3 anchorPos = climb.Anchor != null ? climb.Anchor.transform.position : Vector3.zero;
-            TravoisOverhaulMod.Debug($"Looking for a spot at the {end}: starting from {origin} ({source})");
+            TravoisExpandedMod.Debug($"Looking for a spot at the {end}: starting from {origin} ({source})");
+            float minNormalY = MinNormalY(travois, end);
+
+            // at the bottom, the spot the travois started from is fine even if it's steep, as long as everything else checks out
+            if (!top && HaulState.TryGetBottomSpot(travois.GUID, climb.Top, out Vector3 startPos, out Quaternion startRot))
+            {
+                float side = Vector3.Distance(Flat(startPos), Flat(origin));
+                if (side > MaxSideways)
+                    TravoisExpandedMod.Debug($"Remembered bottom spot {startPos} is {side:0.00} m sideways from the ledge end, not used");
+                else if (ValidateLanding(startPos, origin, climb, drop, player: GameManager.GetPlayerTransform(), travois: travois.transform, out string startBad, minNormalY, checkSlope: false))
+                {
+                    pos = startPos;
+                    rot = startRot;
+                    TravoisExpandedMod.Debug($"Chose {startPos} at the bottom, spot: remembered start spot");
+                    return true;
+                }
+                else
+                    TravoisExpandedMod.Debug($"Remembered bottom spot {startPos} failed the landing check: {startBad}");
+            }
 
             var candidates = new List<Candidate>();
             float[] radii = { 2.25f, 3f, 3.75f, 1.75f, 4.5f };
@@ -282,7 +304,7 @@ namespace TravoisOverhaul
                 float dy = hit.point.y - origin.y;
                 if (dy > MaxHigher) { Reject(label, $"{dy:0.00} m higher than the start"); continue; }
                 if (dy < -MaxLower) { Reject(label, $"{-dy:0.00} m below the start"); continue; }
-                if (hit.normal.y < MinSlopeNormalY) { Reject(label, $"too steep (normal y {hit.normal.y:0.00})"); continue; }
+                if (hit.normal.y < minNormalY) { Reject(label, TooSteep(hit.normal.y, minNormalY)); continue; }
                 // the anchor's rock is often the same collider as the ledge floor, so judge by shape: a spot on the rock
                 // stands higher than the floor around it, while open floor is level with its surroundings
                 if (top && climb.Anchor != null && OnRaisedSpot(hit.point, c.Dir, player, travois.transform, out string raised))
@@ -310,14 +332,14 @@ namespace TravoisOverhaul
 
                 // the game's drop test can shift the spot, so check where it would really land
                 string used = moved ? "drop-test" : "candidate";
-                if (!ValidateLanding(finalPos, origin, climb, drop, player, travois.transform, out string bad))
+                if (!ValidateLanding(finalPos, origin, climb, drop, player, travois.transform, out string bad, minNormalY))
                 {
                     Reject(label, $"{used} spot {finalPos} failed the landing check: {bad}");
                     if (!moved) continue;
                     used = "candidate";
                     finalPos = hit.point;
                     finalRot = facing;
-                    if (!ValidateLanding(finalPos, origin, climb, drop, player, travois.transform, out bad))
+                    if (!ValidateLanding(finalPos, origin, climb, drop, player, travois.transform, out bad, minNormalY))
                     {
                         Reject(label, $"candidate spot {finalPos} failed the landing check too: {bad}");
                         continue;
@@ -326,11 +348,43 @@ namespace TravoisOverhaul
 
                 pos = finalPos;
                 rot = finalRot;
-                TravoisOverhaulMod.Debug($"Chose {finalPos} at the {end} ({label}, score {c.Score:0.00}), spot: {used}, source: {source}, surface: {hit.collider.name}");
+                TravoisExpandedMod.Debug($"Chose {finalPos} at the {end} ({label}, score {c.Score:0.00}), spot: {used}, source: {source}, surface: {hit.collider.name}");
                 return true;
             }
-            TravoisOverhaulMod.Debug($"No valid spot at the {end} after {candidates.Count} candidates, spot: none");
+            TravoisExpandedMod.Debug($"No valid spot at the {end} after {candidates.Count} candidates, spot: none");
             return false;
+        }
+
+
+        // The travois's own slope limit (the smaller of its climb and downhill limits, which other mods can change),
+        // plus a small margin. Falls back to vanilla's 35 degrees.
+        private static float MinNormalY(TravoisBigCarryItem travois, string end)
+        {
+            float climb = 0f, down = 0f;
+            try
+            {
+                TravoisMovement m = travois.m_TravoisMovement;
+                if (m != null) { climb = m.m_MaxSlopeClimbAngle; down = m.m_MaxSlopeDownhillAngle; }
+            }
+            catch (Exception) { }
+            bool climbOk = ValidAngle(climb), downOk = ValidAngle(down);
+            float limit;
+            string from;
+            if (climbOk && downOk) { limit = Mathf.Min(climb, down); from = $"travois climb {climb:0.#}°, downhill {down:0.#}°"; }
+            else if (climbOk || downOk) { limit = climbOk ? climb : down; from = $"travois {(climbOk ? "climb" : "downhill")} {limit:0.#}°"; }
+            else { limit = FallbackSlopeAngle; from = "fallback, travois gave no slope limit"; }
+            float angle = Mathf.Min(limit + SlopeMargin, MaxSlopeAngle);
+            TravoisExpandedMod.Debug($"Slope limit at the {end}: {angle:0.0}° ({from}, +{SlopeMargin:0.#}° margin)");
+            return Mathf.Cos(angle * Mathf.Deg2Rad);
+        }
+
+        private static bool ValidAngle(float a) => !float.IsNaN(a) && a > 0f && a < 90f;
+
+        private static string TooSteep(float normalY, float minNormalY)
+        {
+            float slope = Mathf.Acos(Mathf.Clamp(normalY, -1f, 1f)) * Mathf.Rad2Deg;
+            float limit = Mathf.Acos(Mathf.Clamp(minNormalY, -1f, 1f)) * Mathf.Rad2Deg;
+            return $"too steep ({slope:0.0}° > limit {limit:0.0}°)";
         }
 
         private const float MaxSideways = 5f;
@@ -338,7 +392,7 @@ namespace TravoisOverhaul
 
         // Final say on where the travois would land: on ground, above the terrain, near the ledge end, level enough,
         // and with room for the whole travois.
-        private static bool ValidateLanding(Vector3 pos, Vector3 origin, RopeClimb climb, TravoisDropSettings drop, Transform player, Transform travois, out string why)
+        private static bool ValidateLanding(Vector3 pos, Vector3 origin, RopeClimb climb, TravoisDropSettings drop, Transform player, Transform travois, out string why, float minNormalY, bool checkSlope = true)
         {
             why = null;
             float side = Vector3.Distance(Flat(pos), Flat(origin));
@@ -350,7 +404,7 @@ namespace TravoisOverhaul
             if (!Surface(pos, pos.y + 0.5f, 2f, player, travois, climb.Anchor, out RaycastHit ground, out string noGround))
             { why = "no ground below it (" + noGround + ")"; return false; }
             if (pos.y - ground.point.y > 0.5f) { why = $"floating {pos.y - ground.point.y:0.00} m above the ground"; return false; }
-            if (ground.normal.y < MinSlopeNormalY) { why = $"ground too steep (normal y {ground.normal.y:0.00})"; return false; }
+            if (checkSlope && ground.normal.y < minNormalY) { why = "ground " + TooSteep(ground.normal.y, minNormalY); return false; }
             if (UnderTerrain(pos, out string under)) { why = under; return false; }
 
             if (!ClearTall(pos, ground, Facing(ground, pos, origin), drop, player, travois, out string blocker))
@@ -400,28 +454,13 @@ namespace TravoisOverhaul
         // Like Clear, but the box covers the travois from just above the ground up to its full height.
         private static bool ClearTall(Vector3 pos, RaycastHit ground, Quaternion facing, TravoisDropSettings drop, Transform player, Transform travois, out string blocker)
         {
-            blocker = null;
-            float width = drop != null ? drop.Width : 1f;
-            float length = drop != null ? drop.Length : 2f;
             const float bottom = 0.1f;
             float top = TravoisHeight + 0.1f;
             Vector3 center = pos + Vector3.up * ((bottom + top) * 0.5f);
-            Vector3 half = new Vector3(width * 0.5f + 0.1f, (top - bottom) * 0.5f, length * 0.5f + 0.1f);
-            var hits = Physics.OverlapBox(center, half, facing, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            if (hits == null) return true;
-            for (int i = 0; i < hits.Length; i++)
-            {
-                Collider c = hits[i];
-                if (c == null || c == ground.collider) continue;
-                if (IsMine(c.transform, player) || IsMine(c.transform, travois)) continue;
-                if (c.GetComponentInParent<Rope>() != null) continue;
-                blocker = c.name;
-                return false;
-            }
-            return true;
+            return ClearBox(center, (top - bottom) * 0.5f, ground, facing, drop, player, travois, out blocker);
         }
 
-        private static void Reject(string label, string reason) => TravoisOverhaulMod.Debug($"  rejected {label}: {reason}");
+        private static void Reject(string label, string reason) => TravoisExpandedMod.Debug($"  rejected {label}: {reason}");
 
         // The first surface under the point that isn't the player or the travois. The anchor's rock rejects the whole candidate.
         private static bool Surface(Vector3 point, float fromY, float range, Transform player, Transform travois, RopeAnchorPoint anchor, out RaycastHit hit, out string why)
@@ -448,12 +487,18 @@ namespace TravoisOverhaul
 
         private static bool Clear(RaycastHit ground, Quaternion facing, TravoisDropSettings drop, Transform player, Transform travois, out string blocker)
         {
+            // the box floats above the ground so the ground itself doesn't count
+            Vector3 center = ground.point + ground.normal * 0.65f;
+            return ClearBox(center, 0.35f, ground, facing, drop, player, travois, out blocker);
+        }
+
+        // True if nothing but the ground, the player, the travois or the rope is inside the box.
+        private static bool ClearBox(Vector3 center, float halfHeight, RaycastHit ground, Quaternion facing, TravoisDropSettings drop, Transform player, Transform travois, out string blocker)
+        {
             blocker = null;
             float width = drop != null ? drop.Width : 1f;
             float length = drop != null ? drop.Length : 2f;
-            // the box floats above the ground so the ground itself doesn't count
-            Vector3 center = ground.point + ground.normal * 0.65f;
-            Vector3 half = new Vector3(width * 0.5f + 0.1f, 0.35f, length * 0.5f + 0.1f);
+            Vector3 half = new Vector3(width * 0.5f + 0.1f, halfHeight, length * 0.5f + 0.1f);
             var hits = Physics.OverlapBox(center, half, facing, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             if (hits == null) return true;
             for (int i = 0; i < hits.Length; i++)
@@ -533,9 +578,13 @@ namespace TravoisOverhaul
                 if (anchor.m_Rope != null && c.Rope.Pointer == anchor.m_Rope.Pointer) return c;
                 if (anchor.m_RopeShort != null && c.Rope.Pointer == anchor.m_RopeShort.Pointer) return c;
             }
-            Vector3 p = anchor.transform.position;
+            return ClosestTop(climbs, anchor.transform.position);
+        }
+
+        private static RopeClimb ClosestTop(List<RopeClimb> climbs, Vector3 p)
+        {
             RopeClimb best = null;
-            float bestDist = 8f;
+            float bestDist = AnchorSearchDistance;
             foreach (var c in climbs)
             {
                 float d = Vector3.Distance(c.Top, p);
@@ -548,23 +597,38 @@ namespace TravoisOverhaul
         internal static RopeClimb NearAnchorTop(RopeAnchorPoint anchor)
         {
             if (anchor == null) return null;
-            Vector3 p = anchor.transform.position;
-            RopeClimb best = null;
-            float bestDist = 8f;
-            foreach (var c in All())
-            {
-                float d = Vector3.Distance(c.Top, p);
-                if (d < bestDist) { bestDist = d; best = c; }
-            }
-            return best;
+            return ClosestTop(All(), anchor.transform.position);
         }
 
         private static Vector3 GroundAt(Vector3 near, Vector3 fallback)
         {
-            var hits = Physics.RaycastAll(near + Vector3.up * 1f, Vector3.down, 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (NearestGroundHit(near + Vector3.up * 1f, 6f, Physics.DefaultRaycastLayers, null, 0f, out Vector3 best)) return best;
+            PlayerManager pm = GameManager.GetPlayerManagerComponent();
+            if (pm != null && pm.GetStickToGroundPosition(near + Vector3.up * 2f, out Vector3 g)) return g;
+            return fallback;
+        }
+
+        // Ground at the bottom: start a little above the lower end, only look a few meters down, and don't accept
+        // a surface far below the rope end or one the game would call under the terrain.
+        private static Vector3 BottomGroundAt(Vector3 near, Vector3 lowerEnd)
+        {
+            const float maxDrop = 4f;
+            int mask = Physics.DefaultRaycastLayers | TerrainCheckMask;
+            if (NearestGroundHit(near + Vector3.up * 1.5f, 1.5f + maxDrop, mask, lowerEnd, maxDrop, out Vector3 best)) return best;
+            PlayerManager pm = GameManager.GetPlayerManagerComponent();
+            if (pm != null && pm.GetStickToGroundPosition(near + Vector3.up * 2f, out Vector3 g)
+                && g.y >= lowerEnd.y - maxDrop && !UnderTerrain(g + Vector3.up * 0.05f, out _)) return g;
+            return lowerEnd;
+        }
+
+        // The closest surface straight down that isn't the player or a rope. With a lower end given, it also skips
+        // surfaces far below it and ones under the terrain.
+        private static bool NearestGroundHit(Vector3 start, float range, int mask, Vector3? lowerEnd, float maxDrop, out Vector3 best)
+        {
+            var hits = Physics.RaycastAll(start, Vector3.down, range, mask, QueryTriggerInteraction.Ignore);
             Transform player = GameManager.GetPlayerTransform();
             float bestDist = float.MaxValue;
-            Vector3 best = Vector3.zero;
+            best = Vector3.zero;
             bool found = false;
             if (hits != null)
             {
@@ -572,15 +636,12 @@ namespace TravoisOverhaul
                 {
                     RaycastHit h = hits[i];
                     if (h.collider == null || IsMine(h.collider.transform, player) || h.collider.GetComponentInParent<Rope>() != null) continue;
+                    if (lowerEnd != null && (h.point.y < lowerEnd.Value.y - maxDrop || UnderTerrain(h.point + Vector3.up * 0.05f, out _))) continue;
                     if (h.distance < bestDist) { bestDist = h.distance; best = h.point; found = true; }
                 }
             }
-            if (found) return best;
-            PlayerManager pm = GameManager.GetPlayerManagerComponent();
-            if (pm != null && pm.GetStickToGroundPosition(near + Vector3.up * 2f, out Vector3 g)) return g;
-            return fallback;
+            return found;
         }
-
 
         // The spline can run on past the ground the rope really ends at (into a cave or under the map), so the climb's
         // lower end is the lowest point along the spline that's still above the terrain. Walks down from the top in
@@ -615,35 +676,6 @@ namespace TravoisOverhaul
             }
             note = $" (spline {length:0.0} m, spline end {climb.Bottom})";
             return climb.Bottom;
-        }
-
-        // Ground at the bottom: start a little above the lower end, only look a few meters down, and don't accept
-        // a surface far below the rope end or one the game would call under the terrain.
-        private static Vector3 BottomGroundAt(Vector3 near, Vector3 lowerEnd)
-        {
-            const float maxDrop = 4f;
-            int mask = Physics.DefaultRaycastLayers | TerrainCheckMask;
-            var hits = Physics.RaycastAll(near + Vector3.up * 1.5f, Vector3.down, 1.5f + maxDrop, mask, QueryTriggerInteraction.Ignore);
-            Transform player = GameManager.GetPlayerTransform();
-            float bestDist = float.MaxValue;
-            Vector3 best = Vector3.zero;
-            bool found = false;
-            if (hits != null)
-            {
-                for (int i = 0; i < hits.Length; i++)
-                {
-                    RaycastHit h = hits[i];
-                    if (h.collider == null || IsMine(h.collider.transform, player) || h.collider.GetComponentInParent<Rope>() != null) continue;
-                    if (h.point.y < lowerEnd.y - maxDrop) continue;
-                    if (UnderTerrain(h.point + Vector3.up * 0.05f, out _)) continue;
-                    if (h.distance < bestDist) { bestDist = h.distance; best = h.point; found = true; }
-                }
-            }
-            if (found) return best;
-            PlayerManager pm = GameManager.GetPlayerManagerComponent();
-            if (pm != null && pm.GetStickToGroundPosition(near + Vector3.up * 2f, out Vector3 g)
-                && g.y >= lowerEnd.y - maxDrop && !UnderTerrain(g + Vector3.up * 0.05f, out _)) return g;
-            return lowerEnd;
         }
 
         internal static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);

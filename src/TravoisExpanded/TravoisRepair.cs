@@ -4,7 +4,7 @@ using Il2Cpp;
 using Il2CppTLD.Gear;
 using UnityEngine;
 
-namespace TravoisOverhaul
+namespace TravoisExpanded
 {
     // The travois gear item doesn't offer REPAIR in the inventory. Give it a Repairable with the travois
     // repair cost and let the vanilla repair flow do the rest.

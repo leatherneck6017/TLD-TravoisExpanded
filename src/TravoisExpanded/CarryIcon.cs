@@ -5,7 +5,7 @@ using MelonLoader;
 using System.IO;
 using UnityEngine;
 
-namespace TravoisOverhaul
+namespace TravoisExpanded
 {
     // Borrows icons the game draws elsewhere for the travois and rope anchor pickers:
     // the HUD's travois-towing icon for CARRY, and a rope icon found by name in the game's atlases for UNTIE and TAKE ROPE.
@@ -39,8 +39,8 @@ namespace TravoisOverhaul
             },
         };
 
-        // The popup that shows while deploying or taking a rope turned out to use the hand icon, so the rope icon is
-        // looked for by name instead: the HUD climb icon if it's something else, then any atlas sprite named after a rope.
+        // The rope popup uses the hand icon, so the rope icon is looked for by name: the HUD climb icon if it's
+        // something else, then any atlas sprite named after a rope.
         private static AccelTimePopup RopePopup()
         {
             if (!InterfaceManager.TryGetPanel<Panel_HUD>(out Panel_HUD hud) || hud == null) return null;
@@ -60,7 +60,7 @@ namespace TravoisOverhaul
         // Never scans. Until the lookup has run, the picker gets the fallback for that one open.
         internal static string RopeName => Rope.Sprite ?? Rope.Fallback;
 
-        private static string ModDir => Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "TravoisOverhaul");
+        private static string ModDir => Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "TravoisExpanded");
         private static string CachePath => Path.Combine(ModDir, "rope-icon-cache.txt");
 
         private static bool LooksLikeHand(string name, string popupName, string popupDeployName) =>
@@ -295,7 +295,7 @@ namespace TravoisOverhaul
                 b.Sprite = name;
                 b.Atlas = source != null ? source.atlas : null;
                 string color = source != null ? $"({source.color.r:0.00}, {source.color.g:0.00}, {source.color.b:0.00}, {source.color.a:0.00})" : "unknown";
-                TravoisOverhaulMod.Debug($"Borrowed {b.Label} icon: sprite '{name}', atlas '{(b.Atlas != null ? b.Atlas.name : "none")}', source color {color}");
+                TravoisExpandedMod.Debug($"Borrowed {b.Label} icon: sprite '{name}', atlas '{(b.Atlas != null ? b.Atlas.name : "none")}', source color {color}");
                 return name;
             }
             catch (Exception e)
@@ -349,7 +349,7 @@ namespace TravoisOverhaul
                 if (d != null && d.m_SpriteName != null)
                 {
                     if (Carry.Sprite != null && d.m_LocID == "GAMEPLAY_Carry" && d.m_SpriteName == Carry.Sprite) b = Carry;
-                    else if (Rope.Sprite != null && (d.m_LocID == "TRAVOISOVERHAUL_UNTIE" || d.m_LocID == "TRAVOISOVERHAUL_TAKE") && d.m_SpriteName == Rope.Sprite) b = Rope;
+                    else if (Rope.Sprite != null && (d.m_LocID == "TRAVOISEXPANDED_UNTIE" || d.m_LocID == "TRAVOISEXPANDED_TAKE") && d.m_SpriteName == Rope.Sprite) b = Rope;
                 }
 
                 if (b == null)
@@ -398,7 +398,7 @@ namespace TravoisOverhaul
                 if (!b.Logged || path.StartsWith("fallback"))
                 {
                     b.Logged = true;
-                    TravoisOverhaulMod.Debug($"{b.Label} icon '{b.Sprite}': {path}, color set to ({pickerColor.r:0.00}, {pickerColor.g:0.00}, {pickerColor.b:0.00}), picker atlas '{(pickerAtlas != null ? pickerAtlas.name : "unknown")}', source atlas '{(b.Atlas != null ? b.Atlas.name : "none")}'");
+                    TravoisExpandedMod.Debug($"{b.Label} icon '{b.Sprite}': {path}, color set to ({pickerColor.r:0.00}, {pickerColor.g:0.00}, {pickerColor.b:0.00}), picker atlas '{(pickerAtlas != null ? pickerAtlas.name : "unknown")}', source atlas '{(b.Atlas != null ? b.Atlas.name : "none")}'");
                 }
             }
         }

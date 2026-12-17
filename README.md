@@ -1,9 +1,9 @@
-# Travois Overhaul
+# Travois Expanded
 
-[![Total Downloads](https://img.shields.io/github/downloads/leatherneck6017/TLD-TravoisOverhaul/total.svg?label=total%20downloads)](https://github.com/leatherneck6017/TLD-TravoisOverhaul/releases)
-[![Latest Downloads](https://img.shields.io/github/downloads/leatherneck6017/TLD-TravoisOverhaul/latest/total.svg?label=latest%20downloads)](https://github.com/leatherneck6017/TLD-TravoisOverhaul/releases/latest)
+[![Total Downloads](https://img.shields.io/github/downloads/leatherneck6017/TLD-TravoisExpanded/total.svg?label=total%20downloads)](https://github.com/leatherneck6017/TLD-TravoisExpanded/releases)
+[![Latest Downloads](https://img.shields.io/github/downloads/leatherneck6017/TLD-TravoisExpanded/latest/total.svg?label=latest%20downloads)](https://github.com/leatherneck6017/TLD-TravoisExpanded/releases/latest)
 
-Travois Overhaul makes the travois a lot more useful. You can haul it up or lower it down a rope climb instead of taking the long way around, tow it while crouched, and repair it from your inventory when it wears down.
+Travois Expanded makes the travois a lot more useful. You can haul it up or lower it down a rope climb instead of taking the long way around, tow it while crouched, and repair it from your inventory when it wears down.
 
 Hauling isn't free. You never climb with the travois on your back, but it drains your stamina the same way climbing does, and a heavier travois drains it faster.
 
@@ -37,7 +37,7 @@ Going down:
 
 ## Settings
 
-Open OPTIONS > MOD SETTINGS > TRAVOIS OVERHAUL. Settings are saved in `Mods/TravoisOverhaul/TravoisOverhaul.json`.
+Open OPTIONS > MOD SETTINGS > TRAVOIS EXPANDED. Settings are saved in `Mods/TravoisExpanded/TravoisExpanded.json`.
 
 ### Haul
 
@@ -82,20 +82,20 @@ Open OPTIONS > MOD SETTINGS > TRAVOIS OVERHAUL. Settings are saved in `Mods/Trav
    ```
    TheLongDark
    └── Mods
-       └── TravoisOverhaul
-           ├── TravoisOverhaul.dll
+       └── TravoisExpanded
+           ├── TravoisExpanded.dll
            └── manifest.json
    ```
 
    Don't take the DLL out and drop it loose in `Mods`. MelonLoader only loads a mod in a subfolder when `manifest.json` is next to the DLL.
 3. Make sure ModSettings is installed too.
-4. Launch the game and set your options under OPTIONS > MOD SETTINGS > TRAVOIS OVERHAUL.
+4. Launch the game and set your options under OPTIONS > MOD SETTINGS > TRAVOIS EXPANDED.
 
 </details>
 
 ## Crouch towing
 
-The game lets you crouch while you're towing a travois, but it freezes your movement while you're crouched, and picking up the travois makes you stand up. With ALLOW CROUCH TOWING on, you can move while crouched and towing. If you're crouched when you pick the travois up, you stand up for the pickup animation, the same as when you pick it up standing, and then crouch again once you're towing. That avoids the camera dipping into the ground. Crouched towing moves at the CROUCH TOW SPEED percent of your normal crouch walking speed. It's on by default, and you can turn it off in OPTIONS > MOD SETTINGS > TRAVOIS OVERHAUL.
+The game lets you crouch while you're towing a travois, but it freezes your movement while you're crouched, and picking up the travois makes you stand up. With ALLOW CROUCH TOWING on, you can move while crouched and towing. If you're crouched when you pick the travois up, you stand up for the pickup animation, the same as when you pick it up standing, and then crouch again once you're towing. That avoids the camera dipping into the ground. Crouched towing moves at the CROUCH TOW SPEED percent of your normal crouch walking speed. It's on by default, and you can turn it off in OPTIONS > MOD SETTINGS > TRAVOIS EXPANDED.
 
 ## Repairing
 
@@ -104,9 +104,9 @@ The game doesn't let you repair a travois. With ALLOW REPAIR on, an empty travoi
 ## Good to know
 
 - It only works on rope climbs with a rope deployed. The rope you haul with is a second one, separate from the one you climb.
-- The travois has to land on a spot the game would let you drop it. If there's no room at the far end, the haul won't start.
+- The travois has to land on a spot the game would let you drop it. If there's no room at the far end, the haul won't start and you'll see NO ROOM TO LAND THE TRAVOIS. If the landing spot doesn't work out when the haul finishes, the travois falls back to the tested spot. If that fails too, it doesn't move, stays at 99%, and shows NO ROOM TO LAND THE TRAVOIS HERE, so you can RESUME and try again.
 - There's no rope drawn between you and the travois yet. It just shows up at the other end when the haul's done.
-- Haul data is saved next to your saves in `Mods/TravoisOverhaul/saves/`, and it's only written when the game saves. If you quit without saving, a haul you did after your last save is forgotten along with everything else.
+- Haul data is saved next to your saves in `Mods/TravoisExpanded/saves/`, and it's only written when the game saves. If you quit without saving, a haul you did after your last save is forgotten along with everything else.
 
 ## Credits
 
@@ -119,15 +119,15 @@ The game doesn't let you repair a travois. With ALLOW REPAIR on, an empty travoi
 <details><summary>Instructions</summary>
 
 1. Clone or open the project in Visual Studio / .NET SDK targeting `net6.0`.
-2. Update `TLDPath` in `src/TravoisOverhaul/TravoisOverhaul.csproj` to point to your The Long Dark installation directory (currently set to `E:\SteamLibrary\steamapps\common\TheLongDark`).
+2. Update `TLDPath` in `src/TravoisExpanded/TravoisExpanded.csproj` to point to your The Long Dark installation directory (currently set to `E:\SteamLibrary\steamapps\common\TheLongDark`).
 3. Build the project so references from `$(TLDPath)\MelonLoader\net6\*.dll`, `$(TLDPath)\MelonLoader\Il2CppAssemblies\*.dll` and `$(TLDPath)\Mods\ModSettings.dll` resolve.
-4. On a successful build, `BuildActions.targets` copies `TravoisOverhaul.dll` and `manifest.json` into `Mods\TravoisOverhaul\` automatically.
+4. On a successful build, `BuildActions.targets` copies `TravoisExpanded.dll` and `manifest.json` into `Mods\TravoisExpanded\` automatically.
 
 </details>
 
 ## Issues
 
-If you run into any, please report them on the [GitHub Issues](https://github.com/leatherneck6017/TLD-TravoisOverhaul/issues) page or contact me directly on the [TLD Modding Discord](https://discord.gg/tldmodding) (@leatherneck6017).
+If you run into any, please report them on the [GitHub Issues](https://github.com/leatherneck6017/TLD-TravoisExpanded/issues) page or contact me directly on the [TLD Modding Discord](https://discord.gg/tldmodding) (@leatherneck6017).
 
 ## AI Disclaimer
 

@@ -5,7 +5,7 @@ using Il2CppTLD.Gear;
 using Il2CppTLD.BigCarry;
 using MelonLoader;
 
-namespace TravoisOverhaul
+namespace TravoisExpanded
 {
     internal static class Patches
     {
@@ -36,7 +36,7 @@ namespace TravoisOverhaul
                         }
                         else if (__instance.m_PickupPickerData != null && item.Pointer == __instance.m_PickupPickerData.Pointer)
                         {
-                            item.m_SpriteName = "ico_climb";
+                            item.m_SpriteName = Haul.RopeIcon;
                             item.m_LocID = "GAMEPLAY_PickUp";
                         }
                     }
@@ -62,7 +62,7 @@ namespace TravoisOverhaul
 
             private static bool Prefix(RopeAnchorPoint __instance)
             {
-                if (passThrough || !TravoisOverhaulMod.Enabled) return true;
+                if (passThrough || !TravoisExpandedMod.Enabled) return true;
                 // some anchors show Deploy even though their rope is there, so the flag alone doesn't decide
                 bool deployed = __instance.m_RopeDeployed && __instance.m_Rope != null;
                 try
@@ -71,7 +71,7 @@ namespace TravoisOverhaul
                     Haul.Choice haul = Haul.ForRopeTop(climb);
                     if (haul == null) return true;
                     if (!deployed)
-                        TravoisOverhaulMod.Debug($"Anchor {__instance.name} is flagged as having no rope, using {climb.Rope.name} for the haul");
+                        TravoisExpandedMod.Debug($"Anchor {__instance.name} is flagged as having no rope, using {climb.Rope.name} for the haul");
                     Haul.Choice cancel = Haul.CancelForRopeTop(climb);
 
                     var picker = InterfaceManager.GetPanel<Panel_ActionPicker>();
@@ -93,7 +93,7 @@ namespace TravoisOverhaul
                     }
                     // taking goes through the game, which would deploy a rope here instead when it thinks none is deployed
                     if (deployed)
-                        items.Add(new ActionPickerItemData(BorrowedIcons.RopeName, "TRAVOISOVERHAUL_TAKE", take));
+                        items.Add(new ActionPickerItemData(BorrowedIcons.RopeName, "TRAVOISEXPANDED_TAKE", take));
                     picker.ShowActionPicker(__instance.gameObject, items.Cast<Il2CppSystem.Collections.Generic.IEnumerable<ActionPickerItemData>>());
                     return false;
                 }
@@ -128,7 +128,6 @@ namespace TravoisOverhaul
             private static void Prefix(TravoisBigCarryItem __instance) => Haul.ForgetTravois(__instance);
         }
 
-
         // The CARRY entry borrows the HUD's travois icon, which may live in another atlas or be tinted orange.
         [HarmonyPatch(typeof(Panel_ActionPicker), "EnableWithCurrentList")]
         private static class PickerIcons
@@ -146,7 +145,7 @@ namespace TravoisOverhaul
         {
             private static void Postfix(string key, ref string __result)
             {
-                if (key != null && key.StartsWith("TRAVOISOVERHAUL_") && Haul.Text.TryGetValue(key, out string text))
+                if (key != null && key.StartsWith("TRAVOISEXPANDED_") && Haul.Text.TryGetValue(key, out string text))
                     __result = text;
             }
         }
@@ -192,7 +191,7 @@ namespace TravoisOverhaul
         {
             private static void Prefix(PlayerMovement __instance, out float __state)
             {
-                __state = TravoisOverhaulMod.HoldingPausedHaul ? __instance.CurrentStamina : -1f;
+                __state = TravoisExpandedMod.HoldingPausedHaul ? __instance.CurrentStamina : -1f;
             }
 
             private static void Postfix(PlayerMovement __instance, float __state)
@@ -225,7 +224,7 @@ namespace TravoisOverhaul
                 catch (Exception e) { MelonLogger.Error("Couldn't load the haul data: " + e); }
             }
         }
-    
+
         // Crouch towing: let the travois movement treat a crouched player as standing, only while it checks.
         [HarmonyPatch(typeof(TravoisMovement), nameof(TravoisMovement.ModifyMove))]
         private static class CrouchTowMovement
@@ -267,40 +266,40 @@ namespace TravoisOverhaul
             private static void Postfix(ref float __result) => CrouchTowing.SpeedModifierPostfix(ref __result);
         }
 
-    [HarmonyPatch(typeof(GearItem), nameof(GearItem.CacheComponents))]
-    internal static class TravoisRepairCache
-    {
-        private static void Postfix(GearItem __instance) => TravoisRepair.Apply(__instance);
-    }
-
-    [HarmonyPatch(typeof(ToolsList), nameof(ToolsList.RefreshTools))]
-    internal static class TravoisRepairToolsList
-    {
-        private static void Postfix(ToolsList __instance, IRepairable repairable, GearItem gearItem) =>
-            TravoisRepair.AfterRefreshTools(__instance, repairable, gearItem);
-    }
-
-    [HarmonyPatch(typeof(Panel_Inventory_Examine), "Update")]
-    internal static class TravoisRepairLabelUpdate
-    {
-        private static void Postfix(Panel_Inventory_Examine __instance) => TravoisRepair.FixRequiredToolLabel(__instance);
-    }
-
-    [HarmonyPatch(typeof(Panel_Inventory_Examine), "UpdateRepairLabels")]
-    internal static class TravoisRepairLabels
-    {
-        private static void Postfix(Panel_Inventory_Examine __instance) => TravoisRepair.FixRequiredToolLabel(__instance);
-    }
-
-    [HarmonyPatch(typeof(Panel_Inventory_Examine), "RefreshRepairPanel")]
-    internal static class TravoisRepairRefresh
-    {
-        private static void Prefix(Panel_Inventory_Examine __instance)
+        [HarmonyPatch(typeof(GearItem), nameof(GearItem.CacheComponents))]
+        internal static class TravoisRepairCache
         {
-            if (__instance == null) return;
-            TravoisRepair.Apply(__instance.GearItem);
+            private static void Postfix(GearItem __instance) => TravoisRepair.Apply(__instance);
         }
-    }
+
+        [HarmonyPatch(typeof(ToolsList), nameof(ToolsList.RefreshTools))]
+        internal static class TravoisRepairToolsList
+        {
+            private static void Postfix(ToolsList __instance, IRepairable repairable, GearItem gearItem) =>
+                TravoisRepair.AfterRefreshTools(__instance, repairable, gearItem);
+        }
+
+        [HarmonyPatch(typeof(Panel_Inventory_Examine), "Update")]
+        internal static class TravoisRepairLabelUpdate
+        {
+            private static void Postfix(Panel_Inventory_Examine __instance) => TravoisRepair.FixRequiredToolLabel(__instance);
+        }
+
+        [HarmonyPatch(typeof(Panel_Inventory_Examine), "UpdateRepairLabels")]
+        internal static class TravoisRepairLabels
+        {
+            private static void Postfix(Panel_Inventory_Examine __instance) => TravoisRepair.FixRequiredToolLabel(__instance);
+        }
+
+        [HarmonyPatch(typeof(Panel_Inventory_Examine), "RefreshRepairPanel")]
+        internal static class TravoisRepairRefresh
+        {
+            private static void Prefix(Panel_Inventory_Examine __instance)
+            {
+                if (__instance == null) return;
+                TravoisRepair.Apply(__instance.GearItem);
+            }
+        }
 
     }
 }

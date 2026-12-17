@@ -7,13 +7,16 @@ using Il2CppTLD.BigCarry;
 using Il2CppTLD.Gameplay;
 using UnityEngine;
 
-namespace TravoisOverhaul
+namespace TravoisExpanded
 {
     internal static class Haul
     {
         private const string RopeGear = "GEAR_Rope";
         private const float FallbackTravoisKg = 5f;
         private const float MinStaminaToStart = 0.1f; // share of max stamina
+        private const float PausedAtEnd = 0.99f; // progress kept while a finished haul waits for a landing spot
+        private const float KeyTopExtraReach = 2f; // the haul key reaches this much further than ROPE REACH for the rope top
+        private const float KeyTravoisRange = 3f;  // and looks for a dropped travois this close to the player
 
         // the haul that's running right now, if any
         private static string activeGuid;
@@ -71,7 +74,7 @@ namespace TravoisOverhaul
             knownTravois.RemoveAll(k => k == null);
             foreach (TravoisBigCarryItem t in knownTravois)
             {
-                // same as the old scene search, which only saw active objects
+                // skip travois that are switched off
                 if (!t.gameObject.activeInHierarchy) continue;
                 if (carried != null && carried.Pointer == t.Pointer) continue;
                 list.Add(t);
@@ -120,27 +123,34 @@ namespace TravoisOverhaul
                 Progress = 0f,
                 RopeCondition = rope.GetNormalizedCondition(),
             };
+            if (direction == HaulDirection.Up)
+            {
+                record.HasStart = true;
+                record.StartPos = travois.transform.position;
+                record.StartRot = travois.transform.rotation;
+                HaulState.RememberBottomSpot(travois.GUID, climb.Top, record.StartPos, record.StartRot);
+            }
             GameManager.GetPlayerManagerComponent().ConsumeUnitFromInventory(rope.gameObject);
             HaulState.Records[travois.GUID] = record;
-            TravoisOverhaulMod.Debug($"Tied {travois.GUID} ({direction}), rope at {record.RopeCondition:P0}");
+            TravoisExpandedMod.Debug($"Tied {travois.GUID} ({direction}), rope at {record.RopeCondition:P0}");
             if (direction == HaulDirection.Up)
                 Message("HAUL ROPE TIED. CLIMB UP AND HAUL THE TRAVOIS FROM THE TOP.");
         }
 
         // Picking up, carrying or untying gives the rope back and forgets any progress.
-        internal static void Untie(string guid, bool quiet = false)
+        internal static void Untie(string guid)
         {
             HaulRecord record = HaulState.Get(guid);
             if (record == null) return;
             if (activeGuid == guid) return; // never mid-haul
             HaulState.Records.Remove(guid);
             ReturnRope(record.RopeCondition);
-            TravoisOverhaulMod.Debug($"Untied {guid}");
+            TravoisExpandedMod.Debug($"Untied {guid}");
             // the travois only moves once a haul or lowering is done, so a paused one is still where it started
             // at the bottom the player really is untying the rope, so only a paused lowering reads as canceled
-            if (!quiet && record.Paused && record.Direction == HaulDirection.Down)
+            if (record.Paused && record.Direction == HaulDirection.Down)
                 Message("LOWERING CANCELED.");
-            else if (!quiet) Message("HAUL ROPE UNTIED.");
+            else Message("HAUL ROPE UNTIED.");
         }
 
         private static void ReturnRope(float condition)
@@ -190,7 +200,7 @@ namespace TravoisOverhaul
             pm.DisableStaminaRecharge(true);
 
             float minutes = remaining * Settings.settings.MinutesPerMeter;
-            TravoisOverhaulMod.Debug($"Starting {(up ? "haul" : "lower")}: {remaining:0.0} m left of {climb.Length:0.0} m, {activeSeconds:0.0} s, {minutes:0.0} game min, weight factor {activeWeightFactor:0.00}");
+            TravoisExpandedMod.Debug($"Starting {(up ? "haul" : "lower")}: {remaining:0.0} m left of {climb.Length:0.0} m, {activeSeconds:0.0} s, {minutes:0.0} game min, weight factor {activeWeightFactor:0.00}");
 
             var panel = InterfaceManager.GetPanel<Panel_GenericProgressBar>();
             string label = up ? "HAULING TRAVOIS" : "LOWERING TRAVOIS";
@@ -214,7 +224,7 @@ namespace TravoisOverhaul
                 if (c > 1f) capacity = c;
             }
             float factor = (BaseEffort + Mathf.Clamp(kg / capacity, 0f, 4f)) * Settings.settings.StaminaUse / 100f;
-            TravoisOverhaulMod.Debug($"Travois weighs {kg:0.0} kg, carry capacity {capacity:0.0} kg, weight factor {factor:0.00}");
+            TravoisExpandedMod.Debug($"Travois weighs {kg:0.0} kg, carry capacity {capacity:0.0} kg, weight factor {factor:0.00}");
             return factor;
         }
 
@@ -278,7 +288,7 @@ namespace TravoisOverhaul
                 if (!loggedRate)
                 {
                     loggedRate = true;
-                    TravoisOverhaulMod.Debug($"Stamina drain {perSecond:0.00}/s (climb rate {pcr.m_StaminaDrainPerSecondClimbingUp:0.00}, scale {scale:0.00}, weight factor {activeWeightFactor:0.00}, effort {effort:0.00}), fatigue {pcr.m_FatigueDrainPerSecondClimbingUp * effort:0.00}/s");
+                    TravoisExpandedMod.Debug($"Stamina drain {perSecond:0.00}/s (climb rate {pcr.m_StaminaDrainPerSecondClimbingUp:0.00}, scale {scale:0.00}, weight factor {activeWeightFactor:0.00}, effort {effort:0.00}), fatigue {pcr.m_FatigueDrainPerSecondClimbingUp * effort:0.00}/s");
                 }
             }
 
@@ -303,7 +313,7 @@ namespace TravoisOverhaul
             {
                 MelonLogger.Error("The haul didn't end cleanly: " + e);
                 // leave it tied and almost done rather than losing the haul
-                if (activeRecord != null && !activeCanceling) activeRecord.Progress = 0.99f;
+                if (activeRecord != null && !activeCanceling) activeRecord.Progress = PausedAtEnd;
             }
             finally
             {
@@ -343,7 +353,7 @@ namespace TravoisOverhaul
             PlayerMovement pm = GameManager.GetPlayerMovementComponent();
             if (pm != null && !rechargeWasDisabled) pm.DisableStaminaRecharge(false);
             if (pm != null)
-                TravoisOverhaulMod.Debug($"Haul ended: stamina {staminaAtStart:0.0} -> {pm.CurrentStamina:0.0} (drained {drainedTotal:0.0} over {activeElapsed:0.0} s, {(activeElapsed > 0.01f ? drainedTotal / activeElapsed : 0f):0.00}/s)");
+                TravoisExpandedMod.Debug($"Haul ended: stamina {staminaAtStart:0.0} -> {pm.CurrentStamina:0.0} (drained {drainedTotal:0.0} over {activeElapsed:0.0} s, {(activeElapsed > 0.01f ? drainedTotal / activeElapsed : 0f):0.00}/s)");
             CancelLegend.Restore();
 
             if (activeCanceling)
@@ -351,7 +361,7 @@ namespace TravoisOverhaul
                 // interrupted or not, the cancel goes through
                 activeCanceling = false;
                 record.Progress = 0f;
-                TravoisOverhaulMod.Debug($"Canceled haul of {guid}{(success ? "" : " (lowering back cut short)")}, still tied at the bottom");
+                TravoisExpandedMod.Debug($"Canceled haul of {guid}{(success ? "" : " (lowering back cut short)")}, still tied at the bottom");
                 Message("HAUL CANCELED.");
                 return;
             }
@@ -361,8 +371,8 @@ namespace TravoisOverhaul
             if (!success || progress < 0.999f)
             {
                 // the travois stays where it started, the progress waits for later
-                record.Progress = Mathf.Min(progress, 0.99f);
-                TravoisOverhaulMod.Debug($"Paused at {record.Progress:P0}{(outOfStamina ? " (out of stamina)" : "")}");
+                record.Progress = Mathf.Min(progress, PausedAtEnd);
+                TravoisExpandedMod.Debug($"Paused at {record.Progress:P0}{(outOfStamina ? " (out of stamina)" : "")}");
                 Message(outOfStamina
                     ? "YOU'RE OUT OF STAMINA. CATCH YOUR BREATH, THEN RESUME."
                     : (up ? "HAULING PAUSED." : "LOWERING PAUSED."));
@@ -382,7 +392,7 @@ namespace TravoisOverhaul
                         travois.m_LastDroppedPosition = pos;
                         travois.m_LastDroppedRotation = rot;
                         placed = true;
-                        TravoisOverhaulMod.Debug($"Moved {guid} from {startPos} to {pos}");
+                        TravoisExpandedMod.Debug($"Moved {guid} from {startPos} to {pos}");
                     }
                 }
                 catch (Exception e)
@@ -404,8 +414,8 @@ namespace TravoisOverhaul
             if (!placed)
             {
                 // still tied and waiting, so resuming tries the landing again
-                record.Progress = 0.99f;
-                TravoisOverhaulMod.Debug($"Not moved {guid}, spot: none, kept at 99%");
+                record.Progress = PausedAtEnd;
+                TravoisExpandedMod.Debug($"Not moved {guid}, spot: none, kept at 99%");
                 Message("NO ROOM TO LAND THE TRAVOIS HERE");
                 return;
             }
@@ -425,26 +435,33 @@ namespace TravoisOverhaul
                 record.Direction = HaulDirection.Up;
                 record.Progress = 0f;
                 record.RopeCondition -= wear;
+                if (placed)
+                {
+                    record.HasStart = true;
+                    record.StartPos = travois.transform.position;
+                    record.StartRot = travois.transform.rotation;
+                    HaulState.RememberBottomSpot(guid, climb.Top, record.StartPos, record.StartRot);
+                }
                 Message("TRAVOIS LOWERED. PICK IT UP AT THE BOTTOM TO UNTIE THE ROPE.");
             }
         }
 
         // ---------- what the player can do here ----------
 
-        // The picker takes a localization key and a sprite name, not plain text. Keys starting with TRAVOISOVERHAUL_
+        // The picker takes a localization key and a sprite name, not plain text. Keys starting with TRAVOISEXPANDED_
         // are answered by the Localization patch, the sprites are ones the game's own pickers already use.
         internal const string RopeIcon = "ico_climb";
 
         internal static readonly Dictionary<string, string> Text = new Dictionary<string, string>
         {
-            ["TRAVOISOVERHAUL_TIE"] = "TIE ROPE",
-            ["TRAVOISOVERHAUL_UNTIE"] = "UNTIE",
-            ["TRAVOISOVERHAUL_LOWER"] = "LOWER",
-            ["TRAVOISOVERHAUL_RESUME_LOWER"] = "RESUME",
-            ["TRAVOISOVERHAUL_HAUL"] = "HAUL UP",
-            ["TRAVOISOVERHAUL_RESUME_HAUL"] = "RESUME",
-            ["TRAVOISOVERHAUL_TAKE"] = "TAKE ROPE",
-            ["TRAVOISOVERHAUL_CANCEL"] = "CANCEL",
+            ["TRAVOISEXPANDED_TIE"] = "TIE ROPE",
+            ["TRAVOISEXPANDED_UNTIE"] = "UNTIE",
+            ["TRAVOISEXPANDED_LOWER"] = "LOWER",
+            ["TRAVOISEXPANDED_RESUME_LOWER"] = "RESUME",
+            ["TRAVOISEXPANDED_HAUL"] = "HAUL UP",
+            ["TRAVOISEXPANDED_RESUME_HAUL"] = "RESUME",
+            ["TRAVOISEXPANDED_TAKE"] = "TAKE ROPE",
+            ["TRAVOISEXPANDED_CANCEL"] = "CANCEL",
         };
 
         internal class Choice
@@ -458,7 +475,7 @@ namespace TravoisOverhaul
         internal static List<Choice> ForTravois(TravoisBigCarryItem travois)
         {
             var list = new List<Choice>();
-            if (!TravoisOverhaulMod.Enabled || Running || travois == null) return list;
+            if (!TravoisExpandedMod.Enabled || Running || travois == null) return list;
             string guid = travois.GUID;
             HaulRecord record = HaulState.Get(guid);
             float reach = Settings.settings.Reach;
@@ -470,9 +487,9 @@ namespace TravoisOverhaul
                 RopeClimb top = Ropes.Nearest(climbs, at, true, reach);
                 RopeClimb bottom = Ropes.Nearest(climbs, at, false, reach);
                 if (top != null)
-                    list.Add(new Choice { Key = "TRAVOISOVERHAUL_LOWER", Run = () => StartLowering(travois, top) });
+                    list.Add(new Choice { Key = "TRAVOISEXPANDED_LOWER", Run = () => StartLowering(travois, top) });
                 else if (bottom != null)
-                    list.Add(new Choice { Key = "TRAVOISOVERHAUL_TIE", Run = () => Tie(travois, bottom, HaulDirection.Up) });
+                    list.Add(new Choice { Key = "TRAVOISEXPANDED_TIE", Run = () => Tie(travois, bottom, HaulDirection.Up) });
                 else
                     DebugNoRopeOption(travois, climbs, at, reach);
                 return list;
@@ -483,12 +500,12 @@ namespace TravoisOverhaul
                 RopeClimb climb = Ropes.ByTop(climbs, record.Top);
                 if (climb != null)
                 {
-                    list.Add(new Choice { Key = record.Progress > 0f ? "TRAVOISOVERHAUL_RESUME_LOWER" : "TRAVOISOVERHAUL_LOWER", Run = () => Start(guid, record, travois, climb) });
+                    list.Add(new Choice { Key = record.Progress > 0f ? "TRAVOISEXPANDED_RESUME_LOWER" : "TRAVOISEXPANDED_LOWER", Run = () => Start(guid, record, travois, climb) });
                 }
             }
-            list.Add(new Choice { Key = "TRAVOISOVERHAUL_UNTIE", Icon = BorrowedIcons.RopeName, Run = () => Untie(guid) });
-            if (Settings.settings != null && Settings.settings.Debug && !list.Exists(c => c.Key != "TRAVOISOVERHAUL_UNTIE"))
-                TravoisOverhaulMod.Debug($"No LOWER for travois {guid} at {at}: it's already tied ({record.Direction}, {record.Progress:P0} done, tied for the rope top at {record.Top}), so only UNTIE is offered.");
+            list.Add(new Choice { Key = "TRAVOISEXPANDED_UNTIE", Icon = BorrowedIcons.RopeName, Run = () => Untie(guid) });
+            if (Settings.settings != null && Settings.settings.Debug && !list.Exists(c => c.Key != "TRAVOISEXPANDED_UNTIE"))
+                TravoisExpandedMod.Debug($"No LOWER for travois {guid} at {at}: it's already tied ({record.Direction}, {record.Progress:P0} done, tied for the rope top at {record.Top}), so only UNTIE is offered.");
             return list;
         }
 
@@ -496,8 +513,8 @@ namespace TravoisOverhaul
         private static void DebugNoRopeOption(TravoisBigCarryItem travois, List<RopeClimb> climbs, Vector3 at, float reach)
         {
             if (Settings.settings == null || !Settings.settings.Debug) return;
-            string why = climbs.Count == 0 ? "no usable ropes in this scene" : $"not within {reach:0.#} m across and 4 m up or down of either end of a usable rope";
-            TravoisOverhaulMod.Debug($"No LOWER or TIE ROPE for travois {travois.GUID} at {at}: {why}. {NearestEnds(climbs, at)}");
+            string why = climbs.Count == 0 ? "no usable ropes in this scene" : $"not within {reach:0.#} m across and {Ropes.MaxHeightDiff:0.#} m up or down of either end of a usable rope";
+            TravoisExpandedMod.Debug($"No LOWER or TIE ROPE for travois {travois.GUID} at {at}: {why}. {NearestEnds(climbs, at)}");
         }
 
         private static string NearestEnds(List<RopeClimb> climbs, Vector3 at)
@@ -520,6 +537,12 @@ namespace TravoisOverhaul
 
         private static void StartLowering(TravoisBigCarryItem travois, RopeClimb climb)
         {
+            // check the bottom before tying, so a refused lowering doesn't use up a rope
+            if (!Ropes.TryFindSpot(travois, climb, false, out _, out _))
+            {
+                Message("NO ROOM TO LAND THE TRAVOIS");
+                return;
+            }
             if (!HasSpareRope())
             {
                 Message("YOU NEED A SPARE ROPE TO LOWER THE TRAVOIS.");
@@ -533,15 +556,15 @@ namespace TravoisOverhaul
         // The haul-up action at the top, for a travois tied at the bottom of this rope.
         internal static Choice ForRopeTop(RopeClimb climb)
         {
-            if (!TravoisOverhaulMod.Enabled || Running || climb == null) return null;
+            if (!TravoisExpandedMod.Enabled || Running || climb == null) return null;
             foreach (var kv in HaulState.InScene())
             {
                 HaulRecord record = kv.Value;
-                if (record.Direction != HaulDirection.Up || Vector3.Distance(record.Top, climb.Top) > 1.5f) continue;
+                if (record.Direction != HaulDirection.Up || Vector3.Distance(record.Top, climb.Top) > Ropes.SameTopDistance) continue;
                 string guid = kv.Key;
                 return new Choice
                 {
-                    Key = record.Progress > 0f ? "TRAVOISOVERHAUL_RESUME_HAUL" : "TRAVOISOVERHAUL_HAUL",
+                    Key = record.Progress > 0f ? "TRAVOISEXPANDED_RESUME_HAUL" : "TRAVOISEXPANDED_HAUL",
                     Run = () =>
                     {
                         TravoisBigCarryItem travois = FindTravois(guid);
@@ -556,13 +579,13 @@ namespace TravoisOverhaul
         // CANCEL beside RESUME at the top while a haul up is paused.
         internal static Choice CancelForRopeTop(RopeClimb climb)
         {
-            if (!TravoisOverhaulMod.Enabled || Running || climb == null) return null;
+            if (!TravoisExpandedMod.Enabled || Running || climb == null) return null;
             foreach (var kv in HaulState.InScene())
             {
                 HaulRecord record = kv.Value;
-                if (record.Direction != HaulDirection.Up || record.Progress <= 0f || Vector3.Distance(record.Top, climb.Top) > 1.5f) continue;
+                if (record.Direction != HaulDirection.Up || record.Progress <= 0f || Vector3.Distance(record.Top, climb.Top) > Ropes.SameTopDistance) continue;
                 string guid = kv.Key;
-                return new Choice { Key = "TRAVOISOVERHAUL_CANCEL", Icon = BorrowedIcons.RopeName, Run = () => CancelHaul(guid) };
+                return new Choice { Key = "TRAVOISEXPANDED_CANCEL", Icon = BorrowedIcons.RopeName, Run = () => CancelHaul(guid) };
             }
             return null;
         }
@@ -611,7 +634,7 @@ namespace TravoisOverhaul
             pm.DisableStaminaRecharge(true);
 
             float minutes = distance * Settings.settings.MinutesPerMeter;
-            TravoisOverhaulMod.Debug($"Lowering canceled haul of {guid} back down: {distance:0.0} m, {activeSeconds:0.0} s, {minutes:0.0} game min");
+            TravoisExpandedMod.Debug($"Lowering canceled haul of {guid} back down: {distance:0.0} m, {activeSeconds:0.0} s, {minutes:0.0} game min");
 
             var panel = InterfaceManager.GetPanel<Panel_GenericProgressBar>();
             panel.Launch("LOWERING TRAVOIS", activeSeconds, minutes, 0f, "", "", true, false,
@@ -627,7 +650,7 @@ namespace TravoisOverhaul
             float reach = Settings.settings.Reach;
             List<RopeClimb> climbs = Ropes.All();
 
-            RopeClimb top = Ropes.Nearest(climbs, player, true, reach + 2f);
+            RopeClimb top = Ropes.Nearest(climbs, player, true, reach + KeyTopExtraReach);
             if (top != null)
             {
                 Choice haul = ForRopeTop(top);
@@ -636,7 +659,7 @@ namespace TravoisOverhaul
 
             // otherwise act on the closest dropped travois next to the player
             TravoisBigCarryItem nearest = null;
-            float best = 3f;
+            float best = KeyTravoisRange;
             foreach (var t in PlacedTravois())
             {
                 float d = Vector3.Distance(t.transform.position, player);
@@ -646,7 +669,7 @@ namespace TravoisOverhaul
             {
                 foreach (Choice c in ForTravois(nearest))
                 {
-                    if (c.Key == "TRAVOISOVERHAUL_UNTIE") continue; // untying stays a deliberate menu pick
+                    if (c.Key == "TRAVOISEXPANDED_UNTIE") continue; // untying stays a deliberate menu pick
                     c.Run();
                     return;
                 }
@@ -657,7 +680,7 @@ namespace TravoisOverhaul
         // Paused haul and the player still standing at that rope's top: they're holding the weight.
         internal static bool HoldingPausedHaul()
         {
-            if (Running || !TravoisOverhaulMod.Enabled) return false;
+            if (Running || !TravoisExpandedMod.Enabled) return false;
             Transform t = GameManager.GetPlayerTransform();
             if (t == null) return false;
             Vector3 player = t.position;

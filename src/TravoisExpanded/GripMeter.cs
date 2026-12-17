@@ -2,7 +2,7 @@ using System;
 using Il2Cpp;
 using UnityEngine;
 
-namespace TravoisOverhaul
+namespace TravoisExpanded
 {
     // On a rope, the stamina ring in the lower right turns into the grip meter: the same ring with the hand icon
     // (m_Sprite_ClimbCenter, Sprite_Climb) in the middle. All three center icons stay active as GameObjects; vanilla
@@ -17,7 +17,6 @@ namespace TravoisOverhaul
         private static float savedSpearAlpha;
         private static bool saved;
         private static Panel_HUD lastHud;
-        private static float logTimer;
 
         // Called after Panel_HUD.UpdateStaminaBar, so vanilla has already set this frame's state.
         internal static void AfterStaminaBarUpdate(Panel_HUD hud)
@@ -37,9 +36,8 @@ namespace TravoisOverhaul
                 if (!showing)
                 {
                     showing = true;
-                    logTimer = 0f;
                     SaveIcons(hud);
-                    TravoisOverhaulMod.Debug("[TravoisOverhaul] Grip meter icons before: " + IconStates(hud));
+                    TravoisExpandedMod.Debug("Grip meter shown");
                 }
 
                 Apply(hud, bar);
@@ -88,14 +86,6 @@ namespace TravoisOverhaul
             ShowIcon(hud.m_Sprite_ClimbCenter, true);
             ShowIcon(hud.m_Sprite_SprintCenter, false);
             ShowIcon(hud.m_Sprite_SpearCenter, false);
-
-            logTimer -= Time.unscaledDeltaTime;
-            if (logTimer <= 0f)
-            {
-                logTimer = 2f;
-                PlayerMovement pm = GameManager.GetPlayerMovementComponent();
-                TravoisOverhaulMod.Debug($"[TravoisOverhaul] Grip meter '{Path(bar.transform)}' active {bar.gameObject.activeInHierarchy}, alpha {bar.alpha:0.00}, ring fill {(ring != null ? ring.fillAmount : -1f):0.00}, target {fill:0.00}, stamina {(pm != null ? pm.CurrentStamina : -1f):0.0}/{(pm != null ? pm.CurrentMaxStamina : -1f):0.0}; " + IconStates(hud));
-            }
         }
 
         // Same as vanilla's climbing branch of UpdateStaminaBar: stamina over max plus the max stamina modifier.
@@ -127,7 +117,7 @@ namespace TravoisOverhaul
                 if (hud.m_Sprite_SprintCenter != null) hud.m_Sprite_SprintCenter.alpha = savedSprintAlpha;
                 if (hud.m_Sprite_ClimbCenter != null) hud.m_Sprite_ClimbCenter.alpha = savedClimbAlpha;
                 if (hud.m_Sprite_SpearCenter != null) hud.m_Sprite_SpearCenter.alpha = savedSpearAlpha;
-                TravoisOverhaulMod.Debug("[TravoisOverhaul] Grip meter handed back to vanilla; " + IconStates(hud));
+                TravoisExpandedMod.Debug("Grip meter handed back to vanilla");
             }
             catch (Exception e)
             {
@@ -145,24 +135,5 @@ namespace TravoisOverhaul
         }
 
         private static float Alpha(UISprite s) => s != null ? s.alpha : 0f;
-
-        private static string IconStates(Panel_HUD hud)
-        {
-            return $"sprint center {Describe(hud.m_Sprite_SprintCenter)}, climb center {Describe(hud.m_Sprite_ClimbCenter)}, spear center {Describe(hud.m_Sprite_SpearCenter)}";
-        }
-
-        private static string Describe(UISprite s)
-        {
-            if (s == null) return "missing";
-            Vector3 scale = s.transform.localScale;
-            return $"'{s.name}' [{s.spriteName}] active {s.gameObject.activeSelf}/{s.gameObject.activeInHierarchy}, enabled {s.enabled}, alpha {s.alpha:0.00}, color a {s.color.a:0.00}, visible {s.isVisible}, depth {s.depth}, scale {scale.x:0.00}";
-        }
-
-        private static string Path(Transform t)
-        {
-            string path = t.name;
-            for (Transform p = t.parent; p != null; p = p.parent) path = p.name + "/" + path;
-            return path;
-        }
     }
 }

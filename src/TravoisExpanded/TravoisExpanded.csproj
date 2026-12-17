@@ -3,8 +3,8 @@
 	<PropertyGroup>
 		<!--This is the .NET version the mod will be compiled with. Don't change it.-->
 		<TargetFramework>net6.0</TargetFramework>
-		<AssemblyName>TravoisOverhaul</AssemblyName>
-		<RootNamespace>TravoisOverhaul</RootNamespace>
+		<AssemblyName>TravoisExpanded</AssemblyName>
+		<RootNamespace>TravoisExpanded</RootNamespace>
 		<!-- Suppress warnings about architecture mismatch -->
 		<ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>None</ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>
 		<!--This adds global usings for a few common System namespaces.-->

@@ -3,12 +3,12 @@ using System.IO;
 using ModSettings;
 using UnityEngine;
 
-namespace TravoisOverhaul
+namespace TravoisExpanded
 {
     internal class HaulSettings : JsonModSettings
     {
-        // keep the json next to the dll in Mods/TravoisOverhaul instead of the Mods root
-        public HaulSettings() : base(Path.Combine("TravoisOverhaul", "TravoisOverhaul")) { }
+        // keep the json next to the dll in Mods/TravoisExpanded instead of the Mods root
+        public HaulSettings() : base(Path.Combine("TravoisExpanded", "TravoisExpanded")) { }
 
         [Section("Haul")]
         [Name("Enabled")]
@@ -91,7 +91,7 @@ namespace TravoisOverhaul
 
         public static void OnLoad()
         {
-            string dir = Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "TravoisOverhaul");
+            string dir = Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, "TravoisExpanded");
             Directory.CreateDirectory(dir);
             try
             {
@@ -100,12 +100,12 @@ namespace TravoisOverhaul
             catch (Exception e)
             {
                 // an unreadable json would leave us with no settings, so start fresh
-                MelonLoader.MelonLogger.Warning("Couldn't read TravoisOverhaul.json, resetting to defaults: " + e.GetBaseException().Message);
-                if (File.Exists(Path.Combine(dir, "TravoisOverhaul.json")))
-                    File.Delete(Path.Combine(dir, "TravoisOverhaul.json"));
+                MelonLoader.MelonLogger.Warning("Couldn't read TravoisExpanded.json, resetting to defaults: " + e.GetBaseException().Message);
+                if (File.Exists(Path.Combine(dir, "TravoisExpanded.json")))
+                    File.Delete(Path.Combine(dir, "TravoisExpanded.json"));
                 settings = new HaulSettings();
             }
-            settings.AddToModSettings("TRAVOIS OVERHAUL");
+            settings.AddToModSettings("TRAVOIS EXPANDED");
         }
     }
 }
