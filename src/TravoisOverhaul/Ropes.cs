@@ -14,6 +14,8 @@ namespace TravoisOverhaul
         internal Transform Dismount;   // where the player stands after climbing up, if the ledge has one
         internal Vector3 Top;
         internal Vector3 Bottom;
+        internal Vector3 LowerEnd; // where the climb really ends: the spline end, or where the rope goes into the terrain
+        internal string LowerEndNote;
         internal Vector3 TopGround;    // ground where the player ends up at the top
         internal Vector3 BottomGround; // and at the bottom
         internal Vector3 AwayFromEdge; // flat direction from the bottom of the rope toward the top and the ledge
@@ -36,17 +38,33 @@ namespace TravoisOverhaul
         private const float MaxLower = 1.0f;     // or drop away below it
         private const float MinSlopeNormalY = 0.82f;
 
-        // Scanning the scene for ropes and ledges is slow, so the result is kept until the scene changes or a rope
-        // is deployed or taken.
+        // Scanning the scene for ropes and ledges is slow, so the ropes are found once per scene. Whether each one can
+        // be used is checked on every call, which is cheap.
         private static List<RopeClimb> cached;
+        private static List<RopeClimb> usable = new List<RopeClimb>();
         private static string cachedScene;
+        private static RopeLedge[] cachedLedges;
+        private static RopeClimbPoint[] cachedClimbPoints;
+        private static string lastSummary;
 
         internal static void Invalidate()
         {
             cached = null;
         }
 
-        // Ropes that aren't deployed are inactive, and FindObjectsOfType skips inactive objects.
+        // Called once the scene has finished loading, so the first rope anchor or travois menu doesn't pay for the scan.
+        internal static void Preload()
+        {
+            string scene = GameManager.m_ActiveScene;
+            if (cached != null && cachedScene == scene) return;
+            cached = Build();
+            cachedScene = scene;
+            lastSummary = null;
+        }
+
+        // Some climbs have their rope switched off even though it's there and can be climbed, and the anchor's
+        // deployed flag can be wrong too. So a rope also counts when one of its climb or ledge access points is on,
+        // since the game turns those off while a rope isn't deployed.
         internal static List<RopeClimb> All()
         {
             string scene = GameManager.m_ActiveScene;
@@ -54,26 +72,70 @@ namespace TravoisOverhaul
             {
                 cached = Build();
                 cachedScene = scene;
-                TravoisOverhaulMod.Debug($"Cached {cached.Count} deployed rope(s) in {scene}");
+                lastSummary = null;
             }
-            else
+            usable.Clear();
+            var summary = new System.Text.StringBuilder();
+            foreach (var c in cached)
             {
-                // a rope that got switched off some other way shouldn't stay in the list
-                for (int i = 0; i < cached.Count; i++)
+                if (c.Rope == null) continue;
+                bool active = c.Rope.gameObject.activeInHierarchy;
+                bool access = !active && AccessOn(c.Rope);
+                if (active || access) usable.Add(c);
+                if (Settings.settings != null && Settings.settings.Debug)
+                    summary.Append($" [{c.Rope.name} at {c.Top}, active {active}, climb access on {access}, anchor deployed {(c.Anchor != null ? c.Anchor.m_RopeDeployed.ToString() : "no anchor")}, top ground {c.TopGround}, lower end {c.LowerEnd}{c.LowerEndNote}, bottom ground {c.BottomGround}, {(active || access ? "used" : "skipped")}]");
+            }
+            if (summary.Length > 0)
+            {
+                string text = $"Ropes in {scene}: {usable.Count} usable of {cached.Count}." + summary;
+                if (text != lastSummary)
                 {
-                    Rope rope = cached[i].Rope;
-                    if (rope == null || !rope.gameObject.activeInHierarchy) { cached = Build(); break; }
+                    lastSummary = text;
+                    TravoisOverhaulMod.Debug(text);
                 }
             }
-            return cached;
+            return usable;
+        }
+
+        private static Transform StandPoint(RopeLedge ledge)
+        {
+            if (ledge.m_DismountPoint != null) return ledge.m_DismountPoint;
+            if (ledge.m_LedgeAccess != null && ledge.m_LedgeAccess.m_ExitPoint != null) return ledge.m_LedgeAccess.m_ExitPoint;
+            return ledge.transform;
+        }
+
+        private static bool Same(Component a, Component b) => a != null && b != null && a.Pointer == b.Pointer;
+
+        private static bool On(Component c) => c != null && c.gameObject.activeInHierarchy;
+
+        private static bool AccessOn(Rope rope)
+        {
+            if (cachedClimbPoints != null)
+            {
+                foreach (var p in cachedClimbPoints)
+                    if (p != null && Same(p.m_Rope, rope) && On(p)) return true;
+            }
+            if (cachedLedges != null)
+            {
+                foreach (var l in cachedLedges)
+                {
+                    if (l == null) continue;
+                    bool linked = Same(l.m_Rope, rope) || (l.m_RopeAccess != null && Same(l.m_RopeAccess.m_Rope, rope));
+                    if (!linked) continue;
+                    if (On(l.m_RopeAccess) || On(l.m_LedgeAccess)) return true;
+                }
+            }
+            return false;
         }
 
         private static List<RopeClimb> Build()
         {
             var list = new List<RopeClimb>();
             // ledges can be switched off while nobody is on the rope, so look at inactive ones too
-            var ledges = UnityEngine.Object.FindObjectsOfType<RopeLedge>(true);
-            foreach (Rope rope in UnityEngine.Object.FindObjectsOfType<Rope>())
+            cachedLedges = UnityEngine.Object.FindObjectsOfType<RopeLedge>(true);
+            cachedClimbPoints = UnityEngine.Object.FindObjectsOfType<RopeClimbPoint>(true);
+            var ledges = cachedLedges;
+            foreach (Rope rope in UnityEngine.Object.FindObjectsOfType<Rope>(true))
             {
                 if (rope == null || rope.m_Spline == null) continue;
                 Vector3 a = rope.m_Spline.GetPositionOnSpline(0f);
@@ -83,12 +145,19 @@ namespace TravoisOverhaul
                 else { climb.Top = b; climb.Bottom = a; }
 
                 climb.Anchor = RopeAnchorPoint.LookupAnchorPointFromRope(rope);
+                // a climb can have a ledge at the bottom too, tied to the same rope, so only use a ledge near the top
                 RopeLedge match = null;
                 float matchDist = 6f;
                 foreach (RopeLedge ledge in ledges)
                 {
                     if (ledge == null) continue;
-                    if (ledge.m_Rope != null && ledge.m_Rope.Pointer == rope.Pointer) { match = ledge; break; }
+                    Transform stand = StandPoint(ledge);
+                    if (Mathf.Abs(stand.position.y - climb.Top.y) > 4f) continue;
+                    if (ledge.m_Rope != null && ledge.m_Rope.Pointer == rope.Pointer)
+                    {
+                        match = ledge;
+                        break;
+                    }
                     // a ledge tied to the other rope object of the same climb still sits at this rope's top
                     float d = Vector3.Distance(ledge.transform.position, climb.Top);
                     if (d < matchDist) { matchDist = d; match = ledge; }
@@ -111,7 +180,11 @@ namespace TravoisOverhaul
 
                 Vector3 topRef = climb.Dismount != null ? climb.Dismount.position : climb.Top + climb.AwayFromEdge * 1.5f;
                 climb.TopGround = GroundAt(topRef, climb.Top);
-                climb.BottomGround = GroundAt(climb.Bottom - climb.AwayFromEdge * 1f, climb.Bottom);
+                climb.LowerEnd = RealLowerEnd(rope, climb, out string note);
+                climb.LowerEndNote = note;
+                // step back from the lower end away from the cliff, like before, but from the real lower end
+                Vector3 bottomRef = climb.LowerEnd - climb.AwayFromEdge * 1f;
+                climb.BottomGround = BottomGroundAt(bottomRef, climb.LowerEnd);
                 list.Add(climb);
             }
             return list;
@@ -262,7 +335,6 @@ namespace TravoisOverhaul
 
         private const float MaxSideways = 5f;
         private const float TravoisHeight = 1.5f;
-        private const float UnderTerrainTolerance = 0.3f;
 
         // Final say on where the travois would land: on ground, above the terrain, near the ledge end, level enough,
         // and with room for the whole travois.
@@ -306,38 +378,21 @@ namespace TravoisOverhaul
             return Quaternion.FromToRotation(Vector3.up, ground.normal) * Quaternion.LookRotation(flatDir.normalized, Vector3.up);
         }
 
-        // Same idea as the game's own check on load: a long ray straight down from high above that hits terrain
-        // before it gets near the travois means the terrain is over it. Terrain height is checked as well.
+        // Mirrors TravoisBigCarryItem.IsTravoisUnderTerrain, which the game runs on load and which sends a flagged
+        // travois to the surface or the lost and found. Same ray, layers and TerrainCollider test, but for a candidate spot.
+        private const int TerrainCheckMask = 0x100C1B41; // layers 0, 6, 8, 9, 11, 12, 18, 19, 28
+
         private static bool UnderTerrain(Vector3 pos, out string why)
         {
             why = null;
-            var hits = Physics.RaycastAll(pos + Vector3.up * 1000f, Vector3.down, 999f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            if (hits != null)
+            var hits = Physics.RaycastAll(pos + Vector3.up * 1000f, Vector3.down, 999f, TerrainCheckMask, QueryTriggerInteraction.UseGlobal);
+            if (hits == null) return false;
+            for (int i = 0; i < hits.Length; i++)
             {
-                foreach (RaycastHit h in hits)
-                {
-                    if (h.collider == null || h.collider.TryCast<TerrainCollider>() == null) continue;
-                    why = $"under the terrain ({h.point.y - pos.y:0.00} m of terrain above it)";
-                    return true;
-                }
-            }
-            var terrains = Terrain.activeTerrains;
-            if (terrains != null)
-            {
-                for (int i = 0; i < terrains.Length; i++)
-                {
-                    Terrain t = terrains[i];
-                    if (t == null || t.terrainData == null) continue;
-                    Vector3 tp = t.GetPosition();
-                    Vector3 size = t.terrainData.size;
-                    if (pos.x < tp.x || pos.z < tp.z || pos.x > tp.x + size.x || pos.z > tp.z + size.z) continue;
-                    float height = t.SampleHeight(pos) + tp.y;
-                    if (pos.y < height - UnderTerrainTolerance)
-                    {
-                        why = $"{height - pos.y:0.00} m below the terrain surface";
-                        return true;
-                    }
-                }
+                Collider col = hits[i].collider;
+                if (col == null || col.gameObject.GetComponent<TerrainCollider>() == null) continue;
+                why = $"under the terrain ({hits[i].point.y - pos.y:0.00} m of terrain above it, {col.name})";
+                return true;
             }
             return false;
         }
@@ -489,6 +544,21 @@ namespace TravoisOverhaul
             return best;
         }
 
+        // The usable rope whose top is closest to this anchor, if one is within a few meters.
+        internal static RopeClimb NearAnchorTop(RopeAnchorPoint anchor)
+        {
+            if (anchor == null) return null;
+            Vector3 p = anchor.transform.position;
+            RopeClimb best = null;
+            float bestDist = 8f;
+            foreach (var c in All())
+            {
+                float d = Vector3.Distance(c.Top, p);
+                if (d < bestDist) { bestDist = d; best = c; }
+            }
+            return best;
+        }
+
         private static Vector3 GroundAt(Vector3 near, Vector3 fallback)
         {
             var hits = Physics.RaycastAll(near + Vector3.up * 1f, Vector3.down, 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
@@ -509,6 +579,71 @@ namespace TravoisOverhaul
             PlayerManager pm = GameManager.GetPlayerManagerComponent();
             if (pm != null && pm.GetStickToGroundPosition(near + Vector3.up * 2f, out Vector3 g)) return g;
             return fallback;
+        }
+
+
+        // The spline can run on past the ground the rope really ends at (into a cave or under the map), so the climb's
+        // lower end is the lowest point along the spline that's still above the terrain. Walks down from the top in
+        // steps of about 1 m and stops at the first point the game's own under-terrain check would flag.
+        private static Vector3 RealLowerEnd(Rope rope, RopeClimb climb, out string note)
+        {
+            note = "";
+            var spline = rope.m_Spline;
+            float length = spline.Length;
+            Vector3 a = spline.GetPositionOnSpline(0f);
+            bool topIsZero = (a - climb.Top).sqrMagnitude < 0.0001f;
+            int steps = Mathf.Clamp(Mathf.CeilToInt(length), 2, 400);
+            Vector3 last = climb.Top;
+            for (int i = 1; i <= steps; i++)
+            {
+                float t = (float)i / steps;
+                float param = topIsZero ? t : 1f - t;
+                Vector3 p = spline.GetPositionOnSpline(param);
+                if (UnderTerrain(p, out string why))
+                {
+                    float lo = (float)(i - 1) / steps, hi = t;
+                    for (int k = 0; k < 6; k++)
+                    {
+                        float mid = (lo + hi) * 0.5f;
+                        Vector3 m = spline.GetPositionOnSpline(topIsZero ? mid : 1f - mid);
+                        if (UnderTerrain(m, out _)) hi = mid; else { lo = mid; last = m; }
+                    }
+                    note = $" (spline {length:0.0} m, end {climb.Bottom} is under the terrain, {why})";
+                    return last;
+                }
+                last = p;
+            }
+            note = $" (spline {length:0.0} m, spline end {climb.Bottom})";
+            return climb.Bottom;
+        }
+
+        // Ground at the bottom: start a little above the lower end, only look a few meters down, and don't accept
+        // a surface far below the rope end or one the game would call under the terrain.
+        private static Vector3 BottomGroundAt(Vector3 near, Vector3 lowerEnd)
+        {
+            const float maxDrop = 4f;
+            int mask = Physics.DefaultRaycastLayers | TerrainCheckMask;
+            var hits = Physics.RaycastAll(near + Vector3.up * 1.5f, Vector3.down, 1.5f + maxDrop, mask, QueryTriggerInteraction.Ignore);
+            Transform player = GameManager.GetPlayerTransform();
+            float bestDist = float.MaxValue;
+            Vector3 best = Vector3.zero;
+            bool found = false;
+            if (hits != null)
+            {
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    RaycastHit h = hits[i];
+                    if (h.collider == null || IsMine(h.collider.transform, player) || h.collider.GetComponentInParent<Rope>() != null) continue;
+                    if (h.point.y < lowerEnd.y - maxDrop) continue;
+                    if (UnderTerrain(h.point + Vector3.up * 0.05f, out _)) continue;
+                    if (h.distance < bestDist) { bestDist = h.distance; best = h.point; found = true; }
+                }
+            }
+            if (found) return best;
+            PlayerManager pm = GameManager.GetPlayerManagerComponent();
+            if (pm != null && pm.GetStickToGroundPosition(near + Vector3.up * 2f, out Vector3 g)
+                && g.y >= lowerEnd.y - maxDrop && !UnderTerrain(g + Vector3.up * 0.05f, out _)) return g;
+            return lowerEnd;
         }
 
         internal static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);

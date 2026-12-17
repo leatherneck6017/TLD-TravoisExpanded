@@ -473,6 +473,8 @@ namespace TravoisOverhaul
                     list.Add(new Choice { Key = "TRAVOISOVERHAUL_LOWER", Run = () => StartLowering(travois, top) });
                 else if (bottom != null)
                     list.Add(new Choice { Key = "TRAVOISOVERHAUL_TIE", Run = () => Tie(travois, bottom, HaulDirection.Up) });
+                else
+                    DebugNoRopeOption(travois, climbs, at, reach);
                 return list;
             }
 
@@ -485,7 +487,35 @@ namespace TravoisOverhaul
                 }
             }
             list.Add(new Choice { Key = "TRAVOISOVERHAUL_UNTIE", Icon = BorrowedIcons.RopeName, Run = () => Untie(guid) });
+            if (Settings.settings != null && Settings.settings.Debug && !list.Exists(c => c.Key != "TRAVOISOVERHAUL_UNTIE"))
+                TravoisOverhaulMod.Debug($"No LOWER for travois {guid} at {at}: it's already tied ({record.Direction}, {record.Progress:P0} done, tied for the rope top at {record.Top}), so only UNTIE is offered.");
             return list;
+        }
+
+        // Debug log: why a dropped travois got neither LOWER nor TIE ROPE.
+        private static void DebugNoRopeOption(TravoisBigCarryItem travois, List<RopeClimb> climbs, Vector3 at, float reach)
+        {
+            if (Settings.settings == null || !Settings.settings.Debug) return;
+            string why = climbs.Count == 0 ? "no usable ropes in this scene" : $"not within {reach:0.#} m across and 4 m up or down of either end of a usable rope";
+            TravoisOverhaulMod.Debug($"No LOWER or TIE ROPE for travois {travois.GUID} at {at}: {why}. {NearestEnds(climbs, at)}");
+        }
+
+        private static string NearestEnds(List<RopeClimb> climbs, Vector3 at)
+        {
+            RopeClimb best = null;
+            bool bestTop = true;
+            float bestDist = float.MaxValue;
+            foreach (var c in climbs)
+            {
+                foreach (bool top in new[] { true, false })
+                {
+                    float d = Vector3.Distance(at, top ? c.TopGround : c.BottomGround);
+                    if (d < bestDist) { bestDist = d; best = c; bestTop = top; }
+                }
+            }
+            if (best == null) return "No rope ends to compare.";
+            Vector3 end = bestTop ? best.TopGround : best.BottomGround;
+            return $"Nearest rope end: {(bestTop ? "top" : "bottom")} of {best.Rope.name} at {end}, {Vector3.Distance(Ropes.Flat(at), Ropes.Flat(end)):0.0} m across, {at.y - end.y:0.0} m up or down.";
         }
 
         private static void StartLowering(TravoisBigCarryItem travois, RopeClimb climb)

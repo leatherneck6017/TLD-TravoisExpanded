@@ -11,6 +11,8 @@ namespace TravoisOverhaul
         internal static bool HoldingPausedHaul;
 
         private float holdCheckTimer;
+        private bool ropeScanPending;
+        private float lastSceneInitTime;
 
         public override void OnInitializeMelon()
         {
@@ -23,6 +25,9 @@ namespace TravoisOverhaul
             if (sceneName == "MainMenu") HaulState.Clear();
             // ropes and travois belong to the scene, so rebuild both lists once here instead of searching every time
             Ropes.Invalidate();
+            // each additive scene reports in too, so the scan waits until no new scene has come in for a moment
+            ropeScanPending = sceneName != "MainMenu";
+            lastSceneInitTime = Time.realtimeSinceStartup;
             if (sceneName != "MainMenu") BorrowedIcons.PrepareRopeIcon();
             try { Haul.SeedTravois(); }
             catch (Exception e) { MelonLogger.Error("Couldn't list the travois in this scene: " + e); }
@@ -38,6 +43,7 @@ namespace TravoisOverhaul
 
         public override void OnUpdate()
         {
+            ScanRopesAfterLoad();
             if (Settings.settings == null || GameManager.GetPlayerManagerComponent() == null) return;
             BorrowedIcons.PrepareRopeIcon();
             Haul.Update();
@@ -57,6 +63,27 @@ namespace TravoisOverhaul
             if (!InputManager.GetKeyDown(InputManager.m_CurrentContext, key)) return;
             if (GameManager.GetPlayerManagerComponent().GetControlMode() != PlayerControlMode.Normal) return;
             Haul.KeyPressed();
+        }
+
+        // Scans once per load, after the additive scenes are in and the loading screen is gone, so the saved rope
+        // state has been restored. If anything still needs the list before that, it scans on demand as before.
+        private void ScanRopesAfterLoad()
+        {
+            if (!ropeScanPending) return;
+            if (Time.realtimeSinceStartup - lastSceneInitTime < 0.5f) return;
+            try
+            {
+                if (InterfaceManager.IsPanelLoadingEnabledOrLoading()) return;
+                string scene = GameManager.m_ActiveScene;
+                if (string.IsNullOrEmpty(scene) || scene == "Empty" || scene == "MainMenu" || GameManager.IsMainMenuActive()) return;
+                ropeScanPending = false;
+                Ropes.Preload();
+            }
+            catch (Exception e)
+            {
+                ropeScanPending = false;
+                MelonLogger.Error("Couldn't scan the ropes after loading: " + e);
+            }
         }
 
         internal static void Debug(string message)

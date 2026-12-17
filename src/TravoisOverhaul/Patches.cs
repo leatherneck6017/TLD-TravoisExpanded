@@ -62,12 +62,16 @@ namespace TravoisOverhaul
 
             private static bool Prefix(RopeAnchorPoint __instance)
             {
-                if (passThrough || !TravoisOverhaulMod.Enabled || !__instance.m_RopeDeployed || __instance.m_Rope == null) return true;
+                if (passThrough || !TravoisOverhaulMod.Enabled) return true;
+                // some anchors show Deploy even though their rope is there, so the flag alone doesn't decide
+                bool deployed = __instance.m_RopeDeployed && __instance.m_Rope != null;
                 try
                 {
-                    RopeClimb climb = Ropes.ForAnchor(__instance);
+                    RopeClimb climb = deployed ? Ropes.ForAnchor(__instance) : Ropes.NearAnchorTop(__instance);
                     Haul.Choice haul = Haul.ForRopeTop(climb);
                     if (haul == null) return true;
+                    if (!deployed)
+                        TravoisOverhaulMod.Debug($"Anchor {__instance.name} is flagged as having no rope, using {climb.Rope.name} for the haul");
                     Haul.Choice cancel = Haul.CancelForRopeTop(climb);
 
                     var picker = InterfaceManager.GetPanel<Panel_ActionPicker>();
@@ -87,7 +91,9 @@ namespace TravoisOverhaul
                         Action cancelRun = cancel.Run;
                         items.Add(new ActionPickerItemData(cancel.Icon, cancel.Key, cancelRun));
                     }
-                    items.Add(new ActionPickerItemData(BorrowedIcons.RopeName, "TRAVOISOVERHAUL_TAKE", take));
+                    // taking goes through the game, which would deploy a rope here instead when it thinks none is deployed
+                    if (deployed)
+                        items.Add(new ActionPickerItemData(BorrowedIcons.RopeName, "TRAVOISOVERHAUL_TAKE", take));
                     picker.ShowActionPicker(__instance.gameObject, items.Cast<Il2CppSystem.Collections.Generic.IEnumerable<ActionPickerItemData>>());
                     return false;
                 }
@@ -122,12 +128,6 @@ namespace TravoisOverhaul
             private static void Prefix(TravoisBigCarryItem __instance) => Haul.ForgetTravois(__instance);
         }
 
-        // Deploying or taking a rope changes which ropes are around.
-        [HarmonyPatch(typeof(RopeAnchorPoint), "SetRopeActiveState")]
-        private static class RopeStateChanged
-        {
-            private static void Postfix() => Ropes.Invalidate();
-        }
 
         // The CARRY entry borrows the HUD's travois icon, which may live in another atlas or be tinted orange.
         [HarmonyPatch(typeof(Panel_ActionPicker), "EnableWithCurrentList")]
