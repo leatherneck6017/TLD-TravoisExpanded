@@ -77,6 +77,7 @@ Open OPTIONS > MOD SETTINGS > TRAVOIS EXPANDED. Settings are saved in `Mods/Trav
 ## Requirements
 
 - The Long Dark (tested on v2.61)
+- Tales from the Far Territory DLC (required for the travois)
 - MelonLoader v0.7.2
 - [ModSettings](https://github.com/DigitalzombieTLD/ModSettings)
 
