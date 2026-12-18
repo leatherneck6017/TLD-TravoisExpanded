@@ -62,7 +62,10 @@ namespace TravoisExpanded
         {
             knownTravois.Clear();
             foreach (TravoisBigCarryItem t in UnityEngine.Object.FindObjectsOfType<TravoisBigCarryItem>(true))
+            {
                 RegisterTravois(t);
+                SlopeAngle.Apply(t);
+            }
             travoisSeeded = true;
         }
 

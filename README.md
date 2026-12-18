@@ -3,6 +3,10 @@
 [![Total Downloads](https://img.shields.io/github/downloads/leatherneck6017/TLD-TravoisExpanded/total.svg?label=total%20downloads)](https://github.com/leatherneck6017/TLD-TravoisExpanded/releases)
 [![Latest Downloads](https://img.shields.io/github/downloads/leatherneck6017/TLD-TravoisExpanded/latest/total.svg?label=latest%20downloads)](https://github.com/leatherneck6017/TLD-TravoisExpanded/releases/latest)
 
+<img width="960" height="540" alt="Travois Expanded" src="imgs/TravoisExpanded-thumbnail.jpg" />
+
+> **Disclaimer:** Every attempt has been made to make sure the mod handles terrain appropriately when placing the travois after a haul or lower. Terrain around rope climbs can be tricky, especially on steep slopes, so if the travois won't place on steep terrain, try raising `MAXIMUM SLOPE ANGLE` (or Universal Tweaks' slope setting if you use Universal Tweaks). If you still run into a spot where the travois lands poorly or won't place, please report the location with `DEBUG LOG` turned on.
+
 Travois Expanded makes the travois a lot more useful. You can haul it up or lower it down a rope climb instead of taking the long way around, tow it while crouched, and repair it from your inventory when it wears down.
 
 Hauling isn't free. You never climb with the travois on your back, but it drains your stamina the same way climbing does, and a heavier travois drains it faster.
@@ -61,6 +65,10 @@ Open OPTIONS > MOD SETTINGS > TRAVOIS EXPANDED. Settings are saved in `Mods/Trav
 - ALLOW REPAIR (default on): lets you repair a travois from your inventory with 1 cured deer hide, 1 cured maple sapling and any knife or hatchet.
 - REPAIR CONDITION (default 25%): how much condition one travois repair restores.
 - REPAIR TIME (default 30 MIN): how many game minutes one travois repair takes.
+
+### Terrain
+
+- MAXIMUM SLOPE ANGLE (default 35°): the steepest slope the travois can climb, go down and land on. 35° is the game's default, and you can raise it up to 75°. Raising it can help when a travois won't land on steep terrain around a rope climb. If Universal Tweaks is installed, this setting is hidden automatically and Travois Expanded uses Universal Tweaks' slope setting instead.
 
 ### Other
 

@@ -19,6 +19,11 @@ namespace TravoisExpanded
             Settings.OnLoad();
         }
 
+        public override void OnLateInitializeMelon()
+        {
+            SlopeAngle.CheckForUniversalTweaks();
+        }
+
         public override void OnSceneWasInitialized(int buildIndex, string sceneName)
         {
             // back at the main menu nothing from the last game should hang around

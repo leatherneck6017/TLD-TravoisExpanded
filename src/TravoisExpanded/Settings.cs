@@ -79,10 +79,21 @@ namespace TravoisExpanded
         [Slider(5f, 240f, 48, NumberFormat = "{0,3:D} MIN")]
         public int RepairMinutes = 30;
 
+        [Section("Terrain")]
+        [Name("Maximum slope angle")]
+        [Description("The steepest slope the travois can climb, go down and land on. The default is 35°, the same as the game. Raising it lets the travois handle steeper ground, such as the bottom of a steep rope climb, which can help if a travois won't land there. Hidden when Universal Tweaks is installed, since its slope setting is used instead.")]
+        [Slider(35f, 75f, 41, NumberFormat = "{0:D}°")]
+        public int MaximumSlopeAngle = 35;
+
         [Section("Other")]
         [Name("Debug log")]
         [Description("Writes what the mod is doing to the MelonLoader log: rope ends it finds, stamina rates and the travois weight.")]
         public bool Debug = false;
+
+        protected override void OnConfirm()
+        {
+            SlopeAngle.ApplyToAll();
+        }
     }
 
     internal static class Settings

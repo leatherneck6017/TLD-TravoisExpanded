@@ -119,7 +119,30 @@ namespace TravoisExpanded
         [HarmonyPatch(typeof(TravoisBigCarryItem), "Start")]
         private static class TravoisStarted
         {
-            private static void Postfix(TravoisBigCarryItem __instance) => Haul.RegisterTravois(__instance);
+            private static void Postfix(TravoisBigCarryItem __instance)
+            {
+                Haul.RegisterTravois(__instance);
+                SlopeAngle.Apply(__instance);
+            }
+        }
+
+        // Loaded, picked up and dropped travois get the slope angle again, in case anything put the old values back.
+        [HarmonyPatch(typeof(TravoisBigCarryItem), nameof(TravoisBigCarryItem.DeserializePostSceneLoad))]
+        private static class TravoisLoaded
+        {
+            private static void Postfix(TravoisBigCarryItem __instance) => SlopeAngle.Apply(__instance);
+        }
+
+        [HarmonyPatch(typeof(TravoisBigCarryItem), nameof(TravoisBigCarryItem.OnCarried))]
+        private static class TravoisCarried
+        {
+            private static void Postfix(TravoisBigCarryItem __instance) => SlopeAngle.Apply(__instance);
+        }
+
+        [HarmonyPatch(typeof(TravoisBigCarryItem), nameof(TravoisBigCarryItem.OnDropped))]
+        private static class TravoisDropped
+        {
+            private static void Postfix(TravoisBigCarryItem __instance) => SlopeAngle.Apply(__instance);
         }
 
         [HarmonyPatch(typeof(TravoisBigCarryItem), "OnDestroy")]
