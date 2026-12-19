@@ -39,11 +39,6 @@
 		</Reference>
 	</ItemGroup>
 
-	<ItemGroup>
-		<!--MelonLoader 0.7.2 only loads a Mods subfolder that contains a manifest.json.-->
-		<None Include="manifest.json" CopyToOutputDirectory="PreserveNewest" />
-	</ItemGroup>
-
 	<Import Project="BuildActions.targets"/>
 
 </Project>

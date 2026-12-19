@@ -86,17 +86,17 @@ Open OPTIONS > MOD SETTINGS > TRAVOIS EXPANDED. Settings are saved in `Mods/Trav
 <details><summary>Instructions</summary>
 
 1. Download the latest release.
-2. Unzip it straight into your game's `Mods` folder (for example, `E:\SteamLibrary\steamapps\common\TheLongDark\Mods`), so it looks like this:
+2. Unzip it straight into your game's `Mods` folder (for example, `E:\SteamLibrary\steamapps\common\TheLongDark\Mods`), so `TravoisExpanded.dll` sits directly in `Mods`. The mod creates its `Mods/TravoisExpanded` folder for its settings and data the first time it runs, so it looks like this:
 
    ```
    TheLongDark
    └── Mods
+       ├── TravoisExpanded.dll
        └── TravoisExpanded
-           ├── TravoisExpanded.dll
-           └── manifest.json
+           ├── TravoisExpanded.json
+           └── saves
    ```
 
-   Don't take the DLL out and drop it loose in `Mods`. MelonLoader only loads a mod in a subfolder when `manifest.json` is next to the DLL.
 3. Make sure ModSettings is installed too.
 4. Launch the game and set your options under OPTIONS > MOD SETTINGS > TRAVOIS EXPANDED.
 
@@ -130,7 +130,7 @@ The game doesn't let you repair a travois. With ALLOW REPAIR on, an empty travoi
 1. Clone or open the project in Visual Studio / .NET SDK targeting `net6.0`.
 2. Update `TLDPath` in `src/TravoisExpanded/TravoisExpanded.csproj` to point to your The Long Dark installation directory (currently set to `E:\SteamLibrary\steamapps\common\TheLongDark`).
 3. Build the project so references from `$(TLDPath)\MelonLoader\net6\*.dll`, `$(TLDPath)\MelonLoader\Il2CppAssemblies\*.dll` and `$(TLDPath)\Mods\ModSettings.dll` resolve.
-4. On a successful build, `BuildActions.targets` copies `TravoisExpanded.dll` and `manifest.json` into `Mods\TravoisExpanded\` automatically.
+4. On a successful build, `BuildActions.targets` copies `TravoisExpanded.dll` into `Mods\` automatically.
 
 </details>
 

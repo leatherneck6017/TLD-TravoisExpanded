@@ -6,9 +6,8 @@
 		<!-- 2. Actively wait until tld.exe is completely gone from memory -->
 		<Exec Command="powershell -NoProfile -Command &quot;while (Get-Process -Name 'tld' -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 250 }&quot;" />
 
-		<!-- 3. Copy the DLL and manifest.json into the mod's subfolder (Mods\TravoisExpanded\) with built-in MSBuild retries (waits 500ms up to 10 times if Defender is scanning).
-		        MelonLoader 0.7.2 only loads a subfolder mod when manifest.json sits next to the DLL. -->
-		<Copy SourceFiles="$(TargetPath);$(TargetDir)manifest.json" DestinationFolder="$(TLDPath)\Mods\$(AssemblyName)\" Retries="10" RetryDelayMilliseconds="500" />
+		<!-- 3. Copy the DLL directly into Mods\ with built-in MSBuild retries (waits 500ms up to 10 times if Defender is scanning). -->
+		<Copy SourceFiles="$(TargetPath)" DestinationFolder="$(TLDPath)\Mods\" Retries="10" RetryDelayMilliseconds="500" />
 
 		<!-- 4. Relaunch via Steam -->
 		<Exec Command="start &quot;&quot; &quot;steam://rungameid/305620&quot;" />
