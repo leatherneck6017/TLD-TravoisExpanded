@@ -2,7 +2,7 @@
 
 All notable changes to **Travois Expanded** will be documented in this file.
 
-## [1.0.0] - 18-Dec-26
+## [0.9.0] - 21-Dec-26
 
 - First release. Tie a spare rope to a dropped travois at the bottom of a rope climb, climb up, and haul it up from the rope anchor. You can also lower a travois from the top and pick it up at the bottom.
 - Hauling and lowering drain stamina and add fatigue like climbing the rope does, and a heavier travois takes more effort. The rope grip meter shows how much stamina you have left while you work.
