@@ -85,8 +85,8 @@ Open OPTIONS > MOD SETTINGS > TRAVOIS EXPANDED. Settings are saved in `Mods/Trav
 
 <details><summary>Instructions</summary>
 
-1. Download the latest release.
-2. Unzip it straight into your game's `Mods` folder (for example, `E:\SteamLibrary\steamapps\common\TheLongDark\Mods`), so `TravoisExpanded.dll` sits directly in `Mods`. The mod creates its `Mods/TravoisExpanded` folder for its settings and data the first time it runs, so it looks like this:
+1. Download `TravoisExpanded.dll` from the [releases page](https://github.com/leatherneck6017/TLD-TravoisExpanded/releases).
+2. Drop `TravoisExpanded.dll` directly into your game's `Mods` folder (for example, `E:\SteamLibrary\steamapps\common\TheLongDark\Mods`). The mod creates its `Mods/TravoisExpanded` folder for its settings and data the first time it runs, so it looks like this:
 
    ```
    TheLongDark
